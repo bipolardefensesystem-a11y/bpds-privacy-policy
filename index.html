@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — Bipolar Defense System</title>
+<style>
+  :root {
+    --bg: #0F172A;
+    --card: #1F2937;
+    --border: #374151;
+    --muted: #9CA3AF;
+    --subtle: #D1D5DB;
+    --text: #F9FAFB;
+    --accent: #3B82F6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--subtle);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+  }
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+  }
+  h1 {
+    color: var(--text);
+    font-size: 1.75rem;
+    margin: 0 0 4px;
+  }
+  .updated {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin: 0 0 40px;
+  }
+  h2 {
+    color: var(--text);
+    font-size: 1.15rem;
+    margin: 40px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  p { margin: 0 0 14px; }
+  ul { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  strong { color: var(--text); }
+  .callout {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin: 0 0 32px;
+  }
+  .callout p:last-child { margin-bottom: 0; }
+  a { color: var(--accent); }
+  code {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.9em;
+  }
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy Policy</h1>
+  <p class="updated">Bipolar Defense System for Android — Last updated September 1, 2026</p>
+
+  <div class="callout">
+    <p><strong>The short version:</strong> Bipolar Defense System does not collect,
+    transmit, or share any of your data. Everything you log — mood, sleep,
+    medication, exercise, early warning signs, emergency contacts — stays
+    in a local database on your device. The app has no account system, no
+    analytics, no advertising, and no internet access at all: it does not
+    request the Android permission required to make a network connection
+    in the first place.</p>
+  </div>
+
+  <h2>What the app stores, and where</h2>
+  <p>Everything below is written to a local database inside the app's own
+  private storage on your device, using Android's standard app-sandboxed
+  storage. None of it is uploaded anywhere, because the app has no way to
+  upload anything.</p>
+  <ul>
+    <li><strong>Mood entries</strong> — the daily mood level you select, plus
+    any sleep hours, exercise minutes, and medication-taken status you log
+    for that day.</li>
+    <li><strong>Early Warning check-ins</strong> — which elevated or low signs
+    you've marked as present on a given day, and the personal early-warning
+    signs and action plan you write for yourself.</li>
+    <li><strong>Emergency contacts</strong> — names, relationships, and phone
+    numbers you choose to add for your own quick reference. Tapping "Call"
+    or a crisis resource opens Android's own Phone or Messages app; the
+    number is handed to that app, not sent anywhere by us.</li>
+    <li><strong>Notification preferences</strong> — the reminder times you
+    configure, stored locally so Android can schedule the reminder.</li>
+  </ul>
+
+  <h2>Health Connect</h2>
+  <p>If you choose to connect Health Connect, the app reads your Sleep and
+  Exercise records (read-only — it never writes to Health Connect) to
+  pre-fill a day's sleep hours and exercise minutes automatically. This
+  sync:</p>
+  <ul>
+    <li>Only happens if you explicitly grant the Health Connect permission —
+    the app works fully without it.</li>
+    <li>Only reads Sleep and Exercise data — nothing else Health Connect may
+    hold.</li>
+    <li>Stores the result in the same local, on-device database as everything
+    else above. It is never transmitted off your device.</li>
+    <li>Can be revoked at any time from Android's Health Connect settings, or
+    by uninstalling the app.</li>
+  </ul>
+
+  <h2>Notifications</h2>
+  <p>Daily and weekly reminders are scheduled entirely on-device using
+  Android's own WorkManager and AlarmManager. No push-notification service
+  is used, which is part of why the app needs no internet access — a
+  reminder firing never involves a network round trip.</p>
+
+  <h2>Crisis resources</h2>
+  <p>The Emergency Contacts screen surfaces the 988 Suicide & Crisis
+  Lifeline and the Crisis Text Line as quick-dial/quick-text shortcuts.
+  Tapping one opens your phone's own Dialer or Messages app with the
+  number pre-filled — the app itself never places a call, sends a
+  message, or transmits your information to these services.</p>
+
+  <h2>Data deletion</h2>
+  <p>You can delete individual entries and contacts from within the app at
+  any time. Uninstalling the app permanently deletes its entire local
+  database — there is no server-side copy to separately request deletion
+  of, because none exists.</p>
+
+  <h2>Children's privacy</h2>
+  <p>This app is not directed at children under 13 and does not knowingly
+  collect information from anyone, of any age, since it does not collect
+  or transmit information at all.</p>
+
+  <h2>Changes to this policy</h2>
+  <p>If this app ever changes in a way that adds data collection or
+  network access, this page will be updated first and the "Last updated"
+  date above will change accordingly.</p>
+
+  <h2>Contact</h2>
+  <p>Questions about this policy can be sent to
+  <a href="mailto:bipolardefensesystem@gmail.com">bipolardefensesystem@gmail.com</a>.</p>
+
+  <footer>
+    Bipolar Defense System — Focal Point Coaching
+  </footer>
+</main>
+</body>
+</html>
