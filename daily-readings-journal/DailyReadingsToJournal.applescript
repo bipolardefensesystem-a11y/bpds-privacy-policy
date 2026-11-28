@@ -24,17 +24,28 @@ property quitSafariIfItWasClosed : true
 -- ====================================================
 
 on run
+	try
+		return my mainWorkflow()
+	on error errMsg number errNum
+		my logLine("FAILED (" & errNum & "): " & errMsg)
+		if errNum is not -128 then
+			set alertMsg to errMsg & return & return & "Details: ~/Library/Logs/DailyReadingsToJournal.log"
+			display alert "Daily Readings stopped" message alertMsg as warning
+		end if
+		error errMsg number errNum
+	end try
+end run
+
+on mainWorkflow()
+	my logLine("---- Start")
 	set theDate to current date
 	set readingURL to my readingsURLForDate(theDate)
 	set isoDate to my isoDateString(theDate)
 
 	-- 1. Read the page in Safari
-	try
-		set info to my parseJSON(my fetchReadingsWithSafari(readingURL))
-	on error errMsg
-		display notification errMsg with title "Daily Readings" subtitle "Couldn't read the USCCB page"
-		error errMsg
-	end try
+	my logLine("Opening " & readingURL)
+	set info to my parseJSON(my fetchReadingsWithSafari(readingURL))
+	my logLine("Parsed " & (count of (|readings| of info)) & " readings")
 
 	set dayTitle to my textOr(|title| of info, "Daily Readings")
 	set lectionary to my textOr(|lectionary| of info, "")
@@ -64,6 +75,7 @@ on run
 		end if
 	end if
 	if promptsText is missing value then set promptsText to my offlinePrompts(readingsList)
+	my logLine("Prompts written (" & promptSource & ")")
 
 	-- 3. Assemble the entry
 	set headerLine to dayTitle
@@ -77,11 +89,13 @@ on run
 
 	-- 4. Save a copy, then send to Journal
 	set filePath to my saveEntry(entryText, isoDate)
+	my logLine("Saved " & filePath)
 	set method to my sendToJournal(entryText, filePath)
+	my logLine("Sent to Journal via " & method)
 
 	display notification dayTitle & " — added via " & method & " (prompts: " & promptSource & ")" with title "Daily Readings"
 	return filePath
-end run
+end mainWorkflow
 
 -- ===================== USCCB / Safari =====================
 
@@ -98,11 +112,16 @@ on fetchReadingsWithSafari(theURL)
 	set jsonText to missing value
 	set lastErr to ""
 	tell application "Safari"
-		set newDoc to make new document with properties {URL:theURL}
+		activate
+		make new document with properties {URL:theURL}
+		delay 1
+		-- Track the window by its id: a document reference by name breaks once the page title loads.
+		set winID to id of front window
+		my logLine("Safari window " & winID & " opened")
 		repeat 60 times
 			delay 1
 			try
-				set ready to do JavaScript "(document.readyState === 'complete' && document.querySelectorAll('.b-verse').length > 0) ? 'yes' : (document.readyState === 'complete' ? 'empty' : 'no')" in newDoc
+				set ready to do JavaScript "(document.readyState === 'complete' && document.querySelectorAll('.b-verse').length > 0) ? 'yes' : (document.readyState === 'complete' ? 'empty' : 'no')" in current tab of window id winID
 				if ready is "yes" then exit repeat
 				if ready is "empty" then
 					delay 3 -- give late content a moment, then fall back to whatever is there
@@ -110,20 +129,22 @@ on fetchReadingsWithSafari(theURL)
 				end if
 			on error e
 				set lastErr to e
+				if e contains "Allow JavaScript" or e contains "Apple Events" then exit repeat
 			end try
 		end repeat
+		my logLine("Page wait finished; last error: " & lastErr)
 		try
-			set jsonText to do JavaScript js in newDoc
+			set jsonText to do JavaScript js in current tab of window id winID
 		on error e
 			set lastErr to e
 		end try
 		try
-			close newDoc
+			close window id winID
 		end try
 	end tell
 	if quitSafariIfItWasClosed and not wasRunning then tell application "Safari" to quit
 	if jsonText is missing value then
-		error "Safari could not run the extraction script. In Safari turn on Develop > Allow JavaScript from Apple Events. (" & lastErr & ")"
+		error "Safari could not read the page. In Safari turn on Develop > Allow JavaScript from Apple Events, then run again." & return & return & "Safari said: " & lastErr
 	end if
 	return jsonText
 end fetchReadingsWithSafari
@@ -326,6 +347,14 @@ on parseJSON(jsonText)
 	if obj is missing value then error "Could not parse JSON: " & (text 1 thru (min(200, length of jsonText)) of jsonText)
 	return item 1 of ((ca's NSArray's arrayWithObject:obj) as list)
 end parseJSON
+
+on logLine(msg)
+	try
+		set logPath to (POSIX path of (path to home folder)) & "Library/Logs/DailyReadingsToJournal.log"
+		set stamp to do shell script "date '+%Y-%m-%d %H:%M:%S'"
+		do shell script "echo " & quoted form of (stamp & "  " & msg) & " >> " & quoted form of logPath
+	end try
+end logLine
 
 on keychainSecret(serviceName)
 	try
