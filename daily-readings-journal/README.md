@@ -27,7 +27,7 @@ Every morning this workflow:
 Safari → Settings → Advanced → check **Show features for web developers**.
 Then **Develop** menu → check **Allow JavaScript from Apple Events**.
 
-### 2. Create the Journal Shortcut (recommended)
+### 2. (Optional) Journal Shortcut — skip if your Mac has no "Create Journal Entry" action
 1. Open **Shortcuts**, then click **+** to make a new shortcut. Name it exactly **Daily Readings to Journal**.
 2. In the shortcut's details, turn on **Receive input** and set it to **Files** and **Text**.
 3. Add **Get Text from Input**.
@@ -80,3 +80,9 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 - **Test without waiting for the schedule**: `launchctl kickstart gui/$(id -u)/com.dailyreadings.journal`
 
 The full readings text belongs to USCCB/NABRE. This workflow copies it only into your personal journal.
+
+## Journal without Shortcuts
+
+If you don't have the Shortcut, the script drives Journal directly: it opens Journal, clicks **File → New…**, then **Edit → Paste**. It needs:
+- **Accessibility** permission (System Settings → Privacy & Security → Accessibility) for Script Editor, Terminal, or your Automator app.
+- An **unlocked screen**. macOS won't let scripts type into apps while the screen is locked, so schedule it for a time you're usually at the Mac. If the paste fails, the entry is still saved in `~/Documents/Daily Readings/` and left on the clipboard.

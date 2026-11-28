@@ -279,20 +279,42 @@ on sendToJournal(entryText, filePath)
 		end if
 	end try
 
-	-- Fallback: open Journal, start a new entry, paste. Needs Accessibility permission.
+	-- Fallback: drive Journal's own menus. Needs Accessibility permission for
+	-- whatever runs this script (Script Editor, Terminal/osascript, or your app).
 	set the clipboard to entryText
 	do shell script "open -a Journal"
-	delay 3
 	tell application "System Events"
+		repeat 20 times
+			if exists process "Journal" then exit repeat
+			delay 0.5
+		end repeat
+		if not (exists process "Journal") then error "Journal did not open."
 		tell process "Journal"
 			set frontmost to true
-			delay 0.5
-			keystroke "n" using command down
+			delay 2 -- let the window and any Touch ID unlock finish
+			-- Prefer File > New Entry (whatever Journal names it); fall back to Cmd-N.
+			set madeNew to false
+			try
+				repeat with mi in (menu items of menu 1 of menu bar item "File" of menu bar 1)
+					set itemName to name of mi
+					if itemName is not missing value and itemName starts with "New" and (enabled of mi) then
+						click mi
+						set madeNew to true
+						exit repeat
+					end if
+				end repeat
+			end try
+			if not madeNew then keystroke "n" using command down
 			delay 2
-			keystroke "v" using command down
+			-- Paste via Edit > Paste if present, otherwise Cmd-V.
+			try
+				click menu item "Paste" of menu 1 of menu bar item "Edit" of menu bar 1
+			on error
+				keystroke "v" using command down
+			end try
 		end tell
 	end tell
-	return "paste into Journal"
+	return "Journal (pasted)"
 end sendToJournal
 
 -- ===================== Helpers =====================
