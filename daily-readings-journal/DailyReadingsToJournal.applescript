@@ -28,7 +28,11 @@ on run
 		return my mainWorkflow()
 	on error errMsg number errNum
 		my logLine("FAILED (" & errNum & "): " & errMsg)
-		if errNum is not -128 then
+		if errNum is in {1002, -1719, -25211} or errMsg contains "not allowed" then
+			-- Missing Accessibility permission: say how to fix it and open the right page.
+			display alert "Daily Readings needs Accessibility permission" message "In the System Settings window that opens, turn on Daily Readings under Privacy & Security → Accessibility, then open Daily Readings again." & return & return & "(It needs this to paste into Journal.)" as warning
+			do shell script "open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'"
+		else if errNum is not -128 then
 			set alertMsg to errMsg & return & return & "Details: ~/Library/Logs/DailyReadingsToJournal.log"
 			display alert "Daily Readings stopped" message alertMsg as warning
 		end if
