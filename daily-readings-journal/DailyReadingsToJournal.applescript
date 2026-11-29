@@ -21,6 +21,9 @@ property keychainService : "anthropic-api-key" -- Keychain item holding your Ant
 property archiveSubfolder : "Documents/Daily Readings" -- relative to your home folder
 property includeReadingText : true -- append the full reading text below the prompts
 property quitSafariIfItWasClosed : true
+property addDrawingBoxes : true -- add a drawing box after each prompt section, for writing on iPad
+property drawingLabel : "✎ Draw or write here" -- small label inside each box (Journal discards empty drawings)
+property drawMarker : "{{DRAW}}" -- internal placeholder; never shown
 -- ====================================================
 
 on run
@@ -93,7 +96,7 @@ on mainWorkflow()
 	set headerLine to dayTitle
 	set subLine to (date string of theDate)
 	if lectionary is not "" then set subLine to subLine & " · Lectionary " & lectionary
-	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & (opening of parts) & linefeed & linefeed
+	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & (opening of parts) & linefeed & linefeed & drawMarker & linefeed & linefeed
 	set refls to reflections of parts
 	repeat with i from 1 to count of readingsList
 		set r to item i of readingsList
@@ -103,12 +106,15 @@ on mainWorkflow()
 		if includeReadingText then set entryText to entryText & (|passage| of r) & linefeed & linefeed
 		set refl to ""
 		if i ≤ (count of refls) then set refl to item i of refls as text
-		if refl is not "" then set entryText to entryText & "Reflect" & linefeed & refl & linefeed & linefeed
+		if refl is not "" then set entryText to entryText & "Reflect" & linefeed & refl & linefeed & linefeed & drawMarker & linefeed & linefeed
 	end repeat
-	set entryText to entryText & (closing of parts) & linefeed & linefeed & "Source: " & readingURL & linefeed
+	-- Drawing boxes after Today's Resolution and the Evening Examen.
+	set closingText to my replaceText(closing of parts, "EVENING EXAMEN", drawMarker & linefeed & linefeed & "EVENING EXAMEN")
+	set closingText to my replaceText(closingText, "CLOSING PRAYER", drawMarker & linefeed & linefeed & "CLOSING PRAYER")
+	set entryText to entryText & closingText & linefeed & linefeed & "Source: " & readingURL & linefeed
 
 	-- 4. Save a copy, then send to Journal
-	set filePath to my saveEntry(entryText, isoDate)
+	set filePath to my saveEntry(my replaceText(entryText, drawMarker & linefeed & linefeed, ""), isoDate)
 	my logLine("Saved " & filePath)
 	set method to my sendToJournal(entryText, filePath)
 	my logLine("Sent to Journal via " & method)
@@ -323,6 +329,21 @@ on offlinePrompts(readingsList)
 	return {opening:opening, reflections:refls, closing:closing}
 end offlinePrompts
 
+on replaceText(t, findText, replaceWith)
+	set ca to current application
+	return ((ca's NSString's stringWithString:t)'s stringByReplacingOccurrencesOfString:findText withString:replaceWith) as text
+end replaceText
+
+on splitText(t, sep)
+	set ca to current application
+	return ((ca's NSString's stringWithString:t)'s componentsSeparatedByString:sep) as list
+end splitText
+
+on trimNewlines(t)
+	set ca to current application
+	return ((ca's NSString's stringWithString:t)'s stringByTrimmingCharactersInSet:(ca's NSCharacterSet's newlineCharacterSet())) as text
+end trimNewlines
+
 on upperText(t)
 	set ca to current application
 	return ((ca's NSString's stringWithString:t)'s uppercaseString()) as text
@@ -417,12 +438,78 @@ on sendToJournal(entryText, filePath)
 	delay 1.2
 	my hardwareClick(titleX, bodyY) -- into the body ("Start writing…")
 	delay 0.8
-	set the clipboard to bodyText
-	delay 0.3
-	my hardwareKey(9, true) -- Cmd-V into the body
-	delay 2
+	if not addDrawingBoxes then set bodyText to my replaceText(bodyText, drawMarker & linefeed & linefeed, "")
+	set sections to my splitText(bodyText, drawMarker)
+	set boxCount to 0
+	repeat with i from 1 to count of sections
+		set chunk to my trimNewlines(item i of sections)
+		if i > 1 then set chunk to linefeed & chunk
+		if i < (count of sections) then set chunk to chunk & linefeed
+		set the clipboard to chunk
+		delay 0.3
+		my hardwareKey(9, true) -- Cmd-V this section
+		delay 1.2
+		if i < (count of sections) then
+			my addLabeledDrawing(titleX, bodyY)
+			set boxCount to boxCount + 1
+		end if
+	end repeat
+	my clickJournalDone()
+	delay 1
+	if boxCount > 0 then return "Journal (pasted, " & boxCount & " drawing boxes)"
 	return "Journal (pasted)"
 end sendToJournal
+
+-- Adds a drawing box at the cursor with a small label in it (Journal drops
+-- empty drawings when you tap Done), then returns the cursor to the end of
+-- the entry's text so the next section goes below the box.
+on addLabeledDrawing(textX, firstBodyLineY)
+	tell application "System Events" to tell process "Journal"
+		click menu item "Add Drawing" of menu 1 of menu bar item "Entry" of menu bar 1
+	end tell
+	delay 1.5
+	set the clipboard to drawingLabel
+	delay 0.2
+	my hardwareKey(9, true) -- the label becomes a text box inside the drawing
+	delay 1
+	-- Leave drawing mode: Done, then Edit Entry again.
+	my clickJournalDone()
+	delay 1.2
+	tell application "System Events" to tell process "Journal"
+		click menu item "Edit Entry" of menu 1 of menu bar item "Entry" of menu bar 1
+	end tell
+	delay 1.2
+	-- Back to the top, click the first body line, then jump to the end.
+	my hardwareScrollToTop(textX, firstBodyLineY)
+	delay 0.8
+	my hardwareClick(textX, firstBodyLineY)
+	delay 0.6
+	my hardwareKey(125, true) -- Cmd-Down: end of entry
+	delay 0.6
+end addLabeledDrawing
+
+on clickJournalDone()
+	tell application "System Events" to tell process "Journal"
+		repeat with b in (buttons of toolbar 1 of window 1)
+			try
+				if description of b is "Done" then
+					click b
+					return true
+				end if
+			end try
+		end repeat
+	end tell
+	return false
+end clickJournalDone
+
+-- Scrolls the window under (x, y) all the way up, at the hardware level.
+on hardwareScrollToTop(x, y)
+	set jxa to "ObjC.import('CoreGraphics');" & ¬
+		"var src=$.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);var p={x:" & x & ",y:" & y & "};" & ¬
+		"var m=$.CGEventCreateMouseEvent(src,$.kCGEventMouseMoved,p,$.kCGMouseButtonLeft);$.CGEventPost($.kCGHIDEventTap,m);delay(0.1);" & ¬
+		"for(var i=0;i<6;i++){var e=$.CGEventCreateScrollWheelEvent2(src,0,1,20000,0,0);$.CGEventSetLocation(e,p);$.CGEventPost($.kCGHIDEventTap,e);delay(0.05);}'ok'"
+	run script jxa in "JavaScript"
+end hardwareScrollToTop
 
 -- Posts one left-click at screen point (x, y) at the hardware (HID) level.
 on hardwareClick(x, y)

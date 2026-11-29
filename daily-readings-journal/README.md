@@ -9,6 +9,7 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
    - Opening Prayer and Lectio Divina
    - Each reading's full text, followed by its **Reflect** questions (none for the Alleluia)
    - Today's Resolution, Evening Examen, and Closing Prayer
+   - **iPad-ready drawing boxes** (labelled "✎ Draw or write here") after Lectio Divina, after each reading's Reflect questions, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
    - If an Anthropic API key is stored in your Keychain, Claude writes prompts for that day's specific readings.
    - Without a key, a built-in template fills in the day's citations and Psalm response.
 4. Saves a copy to `~/Documents/Daily Readings/YYYY-MM-DD.txt`.
@@ -46,7 +47,7 @@ This creates **Daily Readings.app** in `~/Applications`. Drag it to your Dock if
 ### 4. First run
 Open **Daily Readings** and click **Allow** on each prompt (Safari, Journal, System Events). Then add it to System Settings → Privacy & Security → **System & App Protection Override** (called **Accessibility** on older macOS): click **+** and choose **Daily Readings** from your Applications folder.
 
-After that, open it each morning as you begin your prayer. It takes about 30 seconds; don't type until Journal shows the new entry. If today's entry was already added, it asks before adding another.
+After that, open it each morning as you begin your prayer. It takes about 1½ minutes with the drawing boxes; don't type or use the mouse until it finishes. If today's entry was already added, it asks before adding another.
 
 After changing the script, run `./build-applet.sh` again. It updates only the workflow file, so the app keeps its permission. Only `./build-applet.sh --rebuild-app` replaces the app; then remove it from that list with **−** and add it again.
 
@@ -82,6 +83,8 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 | `includeReadingText` | `true` | Add the full readings below the prompts |
 | `archiveSubfolder` | `Documents/Daily Readings` | Where the copies are saved |
 | `quitSafariIfItWasClosed` | `true` | Quit Safari afterward if it wasn't already open |
+| `addDrawingBoxes` | `true` | Add a drawing box after each prompt section |
+| `drawingLabel` | `✎ Draw or write here` | Label inside each box (Journal discards empty drawings) |
 
 ## Troubleshooting
 
