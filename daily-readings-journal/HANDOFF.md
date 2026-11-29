@@ -11,7 +11,7 @@ A daily scheduled task on macOS that:
 ## Status: working end to end (verified Nov 29, 2026)
 A run with no help put a correct entry in Journal:
 - **Title:** the liturgical day ("First Sunday of Advent")
-- **Body:** the date and lectionary line, then Opening Prayer and Lectio Divina; each reading's text followed by its **Reflect** questions; then Today's Resolution, Evening Examen, and Closing Prayer; then the source link.
+- **Body:** the date and lectionary line; the Opening Prayer; each reading's text followed by its **Reflect** questions and a drawing box; **Lectio Divina** (moved after the Gospel, Nov 29) and a box; Today's Resolution and a box; the Evening Examen and a box; the Closing Prayer; the source link.
 
 Prompts come from the offline template. No Anthropic API key is set up, so the Claude path is written but **untested**.
 

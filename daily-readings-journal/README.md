@@ -6,10 +6,11 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
 2. Pulls out the day's title, lectionary number, and each reading (citation and text).
 3. Writes **prayer and meditation prompts** and lays out the entry in this order:
    - **Title:** the liturgical day (for example "First Sunday of Advent"), then the date and lectionary number
-   - Opening Prayer and Lectio Divina
+   - Opening Prayer
    - Each reading's full text, followed by its **Reflect** questions (none for the Alleluia)
+   - Lectio Divina, right after the Gospel
    - Today's Resolution, Evening Examen, and Closing Prayer
-   - **iPad-ready drawing boxes** (blank) after Lectio Divina, after each reading's Reflect questions, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
+   - **iPad-ready drawing boxes** (blank) after each reading's Reflect questions, after Lectio Divina, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
    - If an Anthropic API key is stored in your Keychain, Claude writes prompts for that day's specific readings.
    - Without a key, a built-in template fills in the day's citations and Psalm response.
 4. Saves a copy to `~/Documents/Daily Readings/YYYY-MM-DD.txt`.

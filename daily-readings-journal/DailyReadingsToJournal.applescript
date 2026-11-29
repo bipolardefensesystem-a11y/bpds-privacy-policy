@@ -96,7 +96,15 @@ on mainWorkflow()
 	set headerLine to dayTitle
 	set subLine to (date string of theDate)
 	if lectionary is not "" then set subLine to subLine & " · Lectionary " & lectionary
-	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & (opening of parts) & linefeed & linefeed & drawMarker & linefeed & linefeed
+	-- Opening Prayer goes first; Lectio Divina moves to after the Gospel.
+	set openingText to my trimNewlines(opening of parts)
+	set lectioText to ""
+	set lectioAt to offset of "LECTIO DIVINA" in openingText
+	if lectioAt > 1 then
+		set lectioText to my trimNewlines(text lectioAt thru -1 of openingText)
+		set openingText to my trimNewlines(text 1 thru (lectioAt - 1) of openingText)
+	end if
+	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & openingText & linefeed & linefeed
 	set refls to reflections of parts
 	repeat with i from 1 to count of readingsList
 		set r to item i of readingsList
@@ -108,6 +116,7 @@ on mainWorkflow()
 		if i ≤ (count of refls) then set refl to item i of refls as text
 		if refl is not "" then set entryText to entryText & "Reflect" & linefeed & refl & linefeed & linefeed & drawMarker & linefeed & linefeed
 	end repeat
+	if lectioText is not "" then set entryText to entryText & lectioText & linefeed & linefeed & drawMarker & linefeed & linefeed
 	-- Drawing boxes after Today's Resolution and the Evening Examen.
 	set closingText to my replaceText(closing of parts, "EVENING EXAMEN", drawMarker & linefeed & linefeed & "EVENING EXAMEN")
 	set closingText to my replaceText(closingText, "CLOSING PRAYER", drawMarker & linefeed & linefeed & "CLOSING PRAYER")
