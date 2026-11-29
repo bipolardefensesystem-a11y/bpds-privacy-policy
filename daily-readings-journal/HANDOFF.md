@@ -42,7 +42,7 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
 
 ## Requirements at run time
 - Safari: Develop → **Allow JavaScript from Apple Events** must be on (it is).
-- Accessibility for **Daily Readings.app**. It must be granted again after each rebuild, because the ad hoc signature changes.
+- **Daily Readings.app** listed under Privacy & Security → **System & App Protection Override** (this macOS's name for the old Accessibility list; the page now called "Accessibility" only lists assistive tools). Remove and re-add it after each rebuild, because the ad hoc signature changes.
 - Mac awake, logged in, and unlocked. Nobody typing during the run (about 30 seconds), because HID key presses go to the frontmost app. The script checks that Journal is in front before pasting and stops if it isn't.
 
 ## Next steps

@@ -44,11 +44,11 @@ cd daily-readings-journal
 This creates **Daily Readings.app** in `~/Applications`. Drag it to your Dock if you like.
 
 ### 4. First run
-Open **Daily Readings** and click **Allow** on each prompt (Safari, Journal, System Events). Then turn on **Daily Readings** in System Settings → Privacy & Security → **Accessibility**.
+Open **Daily Readings** and click **Allow** on each prompt (Safari, Journal, System Events). Then add it to System Settings → Privacy & Security → **System & App Protection Override** (called **Accessibility** on older macOS): click **+** and choose **Daily Readings** from your Applications folder.
 
 After that, open it each morning as you begin your prayer. It takes about 30 seconds; don't type until Journal shows the new entry. If today's entry was already added, it asks before adding another.
 
-If you rebuild the app, turn its Accessibility switch off and on again (macOS treats a rebuilt app as new).
+If you rebuild the app, remove it from that list with **−** and add it again (macOS treats a rebuilt app as new).
 
 ### Optional: run on a schedule instead
 ```bash

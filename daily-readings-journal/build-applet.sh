@@ -24,5 +24,5 @@ codesign --force --deep --sign - "$APP"
 echo "Built: $APP"
 echo
 echo "First run: open it once and click Allow on each prompt (Safari, Journal,"
-echo "System Events). Then turn it on in System Settings > Privacy & Security >"
-echo "Accessibility. Rebuilding the app means granting Accessibility again."
+echo "System Events). Then add it in System Settings > Privacy & Security >"
+echo "System & App Protection Override (Accessibility on older macOS). Rebuilding means adding it again."
