@@ -36,7 +36,7 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
    - Setting `value` through Accessibility: Journal **crashes** once the text is past about 1,500 characters (EXC_GUARD in AXPTranslator, a macOS bug). Setting `AXSelectedText` to append: silently ignored.
 
    **What works:** a ⌘V posted with `CGEventPost` at the HID level (JXA, in `hardwareKey()`). It must run in-process (`run script … in "JavaScript"`). A child `osascript` doesn't inherit the applet's permission, so its key presses are silently dropped.
-5. **Title field.** A new entry opens with the cursor in the one-line Title field. The script pastes line 1 there, sends Return (moving to "Start writing…"), then pastes the rest as plain text. Plain text keeps its line breaks once it's in the body.
+5. **Title and body.** The entry has a one-line Title field above the body. The script HID-clicks into Title (window position + 300, 73), pastes line 1, HID-clicks into the body (+300, 105), then pastes the rest as plain text. Pasting everything into Title flattens it. When launched from the applet, the cursor wasn't in Title, so a bare ⌘V only beeped; that's why it clicks first. Verified from Daily Readings.app on Nov 29 at 12:59 PM.
 6. **Journal lock.** The user turned off Journal's lock, because Touch ID can't be answered by a scheduled run.
 7. **Layout.** The "Today's readings" list was removed. Each reading is now followed by its reflection, and Resolution, Examen, and Closing Prayer come after the readings.
 

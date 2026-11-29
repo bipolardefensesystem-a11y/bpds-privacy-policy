@@ -390,9 +390,17 @@ on sendToJournal(entryText, filePath)
 		set frontName to name of (first process whose frontmost is true)
 		if frontName is not "Journal" then error "Journal was not in front when it was time to paste."
 	end tell
-	-- A new entry opens with the cursor in the one-line Title field, which would
-	-- flatten a multi-line paste. So paste line 1 (the liturgical day) as the
-	-- title, press Return to move into the body, then paste the rest there.
+	-- The entry has a one-line Title field above the body ("Start writing…").
+	-- Click into Title and paste line 1 (the liturgical day), then click into
+	-- the body and paste the rest, as you would by hand. Clicking matters: the
+	-- cursor isn't always in Title when the entry opens, and Cmd-V with no text
+	-- field selected only beeps.
+	tell application "System Events" to tell process "Journal"
+		set {wx, wy} to position of window 1
+	end tell
+	set titleX to wx + 300
+	set titleY to wy + 73
+	set bodyY to wy + 105
 	set nl to offset of linefeed in entryText
 	if nl > 1 and nl < (length of entryText) then
 		set titleText to text 1 thru (nl - 1) of entryText
@@ -403,16 +411,28 @@ on sendToJournal(entryText, filePath)
 	end if
 	set the clipboard to titleText
 	delay 0.3
+	my hardwareClick(titleX, titleY) -- into Title
+	delay 0.6
 	my hardwareKey(9, true) -- Cmd-V into Title
 	delay 1.2
-	my hardwareKey(36, false) -- Return: Title -> body ("Start writing…")
-	delay 1.2
+	my hardwareClick(titleX, bodyY) -- into the body ("Start writing…")
+	delay 0.8
 	set the clipboard to bodyText
 	delay 0.3
 	my hardwareKey(9, true) -- Cmd-V into the body
 	delay 2
 	return "Journal (pasted)"
 end sendToJournal
+
+-- Posts one left-click at screen point (x, y) at the hardware (HID) level.
+on hardwareClick(x, y)
+	set jxa to "ObjC.import('CoreGraphics');" & ¬
+		"var src=$.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);var p={x:" & x & ",y:" & y & "};" & ¬
+		"var d=$.CGEventCreateMouseEvent(src,$.kCGEventLeftMouseDown,p,$.kCGMouseButtonLeft);" & ¬
+		"var u=$.CGEventCreateMouseEvent(src,$.kCGEventLeftMouseUp,p,$.kCGMouseButtonLeft);" & ¬
+		"$.CGEventPost($.kCGHIDEventTap,d);delay(0.05);$.CGEventPost($.kCGHIDEventTap,u);'ok'"
+	run script jxa in "JavaScript"
+end hardwareClick
 
 -- Posts one key press at the hardware (HID) level, which Journal accepts
 -- (it ignores System Events keystrokes). keyCode 9 = V, 36 = Return.
