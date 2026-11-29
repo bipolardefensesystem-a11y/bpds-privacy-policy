@@ -4,13 +4,17 @@ Every morning this workflow:
 
 1. Opens today's USCCB Daily Readings in **Safari** (`bible.usccb.org/bible/readings/MMDDYY.cfm`).
 2. Pulls out the day's title, lectionary number, and each reading (citation and text).
-3. Writes **prayer and meditation prompts**: theme, opening prayer, Lectio Divina, questions for each reading, a resolution, an evening examen, and a closing prayer.
+3. Writes **prayer and meditation prompts** and lays out the entry in this order:
+   - **Title:** the liturgical day (for example "First Sunday of Advent"), then the date and lectionary number
+   - Opening Prayer and Lectio Divina
+   - Each reading's full text, followed by its **Reflect** questions (none for the Alleluia)
+   - Today's Resolution, Evening Examen, and Closing Prayer
    - If an Anthropic API key is stored in your Keychain, Claude writes prompts for that day's specific readings.
    - Without a key, a built-in template fills in the day's citations and Psalm response.
 4. Saves a copy to `~/Documents/Daily Readings/YYYY-MM-DD.txt`.
 5. Adds the entry to **Journal**.
 
-`sample-2026-11-27.txt` shows the kind of entry it produces, using the readings for Nov 27, 2026.
+`sample-2026-11-27.txt` shows the kind of prompts it writes (Nov 27, 2026). It predates the current layout, where each reading is followed by its own questions.
 
 ## Files
 
@@ -27,13 +31,9 @@ Every morning this workflow:
 Safari → Settings → Advanced → check **Show features for web developers**.
 Then **Develop** menu → check **Allow JavaScript from Apple Events**.
 
-### 2. (Optional) Journal Shortcut — skip if your Mac has no "Create Journal Entry" action
-1. Open **Shortcuts**, then click **+** to make a new shortcut. Name it exactly **Daily Readings to Journal**.
-2. In the shortcut's details, turn on **Receive input** and set it to **Files** and **Text**.
-3. Add **Get Text from Input**.
-4. Search actions for **Journal** and add **Create Journal Entry** (the name may differ slightly by macOS version). Set its text to the output of *Get Text from Input*.
-
-If your Mac's Journal doesn't offer a Shortcuts action, skip this step. The script then opens Journal, presses ⌘N, and pastes the entry. That needs **System Settings → Privacy & Security → Accessibility** for whatever runs the script (Terminal, `osascript`, or your Automator app).
+### 2. Let the script use Journal (one time)
+- **Turn off Journal's lock** (Journal → Settings). A locked Journal asks for Touch ID, which a scheduled run can't answer.
+- **Accessibility:** System Settings → Privacy & Security → Accessibility. Turn on whatever runs the script (Terminal, Script Editor, `osascript`, or your Automator app). See "How the Journal step works" below.
 
 ### 3. Install
 ```bash
@@ -47,7 +47,7 @@ The installer offers to store an Anthropic API key (from console.anthropic.com) 
 ```bash
 osascript ~/Library/Scripts/DailyReadingsToJournal.scpt
 ```
-Approve each macOS permission prompt (control Safari, System Events, Shortcuts). After that, the scheduled runs work unattended.
+Approve each macOS permission prompt (control Safari, Journal, System Events). After that, the scheduled runs work unattended.
 
 ## Using Automator instead of (or alongside) launchd
 
@@ -65,7 +65,7 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 
 | Property | Default | Meaning |
 |---|---|---|
-| `journalShortcutName` | `Daily Readings to Journal` | Shortcut used to create the entry |
+| `journalShortcutName` | `""` (off) | Only set this to a Shortcut that itself creates the Journal entry. Otherwise the script pastes into Journal. |
 | `useClaude` | `true` | Use Claude when a key is in Keychain |
 | `claudeModel` | `claude-sonnet-5-5` | Model for the prompts |
 | `includeReadingText` | `true` | Add the full readings below the prompts |
@@ -81,8 +81,18 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 
 The full readings text belongs to USCCB/NABRE. This workflow copies it only into your personal journal.
 
-## Journal without Shortcuts
+## How the Journal step works
 
-If you don't have the Shortcut, the script drives Journal directly: it opens Journal, clicks **File → New…**, then **Edit → Paste**. It needs:
-- **Accessibility** permission (System Settings → Privacy & Security → Accessibility) for Script Editor, Terminal, or your Automator app.
-- An **unlocked screen**. macOS won't let scripts type into apps while the screen is locked, so schedule it for a time you're usually at the Mac. If the paste fails, the entry is still saved in `~/Documents/Daily Readings/` and left on the clipboard.
+Journal has no Shortcuts action for creating an entry on this Mac, and it ignores the usual scripted key presses. So the script:
+1. Opens Journal and clicks **File → New Entry**.
+2. Pastes the first line (the liturgical day) into **Title** with a ⌘V sent at the hardware level, the way a real keyboard sends it.
+3. Presses Return to move into the body ("Start writing…") and pastes the rest.
+
+Things that don't work, so you don't retry them:
+- Pasting everything at once puts it all in the one-line Title field and flattens it.
+- Setting the text through Accessibility crashes Journal once an entry is longer than about 1,500 characters (a macOS bug).
+
+What it needs:
+- Journal's lock off, and the Mac **awake, logged in, and unlocked** at the scheduled time.
+- **Nobody typing** during the half minute it runs. The key presses go to whichever app is in front, so the script checks that Journal is in front first and stops if it isn't.
+- If anything fails, the entry is still saved in `~/Documents/Daily Readings/`.

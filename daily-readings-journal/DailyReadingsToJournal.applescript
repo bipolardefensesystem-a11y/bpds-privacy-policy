@@ -14,7 +14,7 @@ use framework "Foundation"
 use scripting additions
 
 -- ===================== Settings =====================
-property journalShortcutName : "Daily Readings to Journal" -- Shortcut that creates the Journal entry (optional)
+property journalShortcutName : "" -- Optional: name of a Shortcut that itself creates the Journal entry. Leave "" to paste via Journal's File > New Entry.
 property useClaude : true -- false = always use the built-in offline prompt template
 property claudeModel : "claude-sonnet-5-5"
 property keychainService : "anthropic-api-key" -- Keychain item holding your Anthropic API key
@@ -52,40 +52,48 @@ on mainWorkflow()
 	set readingsList to |readings| of info
 
 	set readingsText to ""
-	set citationLines to ""
 	repeat with r in readingsList
 		set h to my textOr(|heading| of r, "Reading")
 		set c to my textOr(|cite| of r, "")
 		set readingsText to readingsText & h & " — " & c & linefeed & (|passage| of r) & linefeed & linefeed
-		set citationLines to citationLines & "• " & h & ": " & c & linefeed
 	end repeat
 
-	-- 2. Write the prompts (Claude if a key is available, otherwise the offline template)
-	set promptsText to missing value
+	-- 2. Write the prompts (Claude if a key is available, otherwise the offline template).
+	--    Both return {opening:text, reflections:list (one text per reading, "" for none), closing:text}.
+	set parts to missing value
 	set promptSource to "offline template"
 	if useClaude then
 		set apiKey to my keychainSecret(keychainService)
 		if apiKey is not "" then
 			try
-				set promptsText to my promptsFromClaude(apiKey, dayTitle, theDate, readingsText)
+				set parts to my promptsFromClaude(apiKey, dayTitle, theDate, readingsList, readingsText)
 				set promptSource to "Claude"
 			on error errMsg
 				display notification "Using offline template instead. " & errMsg with title "Daily Readings" subtitle "Claude request failed"
 			end try
 		end if
 	end if
-	if promptsText is missing value then set promptsText to my offlinePrompts(readingsList)
+	if parts is missing value then set parts to my offlinePrompts(readingsList)
 	my logLine("Prompts written (" & promptSource & ")")
 
-	-- 3. Assemble the entry
+	-- 3. Assemble the entry: opening prompts, then each reading followed by its
+	--    reflection, then resolution, examen and closing prayer.
 	set headerLine to dayTitle
 	set subLine to (date string of theDate)
 	if lectionary is not "" then set subLine to subLine & " · Lectionary " & lectionary
-	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & ¬
-		"Today's readings" & linefeed & citationLines & linefeed & ¬
-		promptsText & linefeed & linefeed
-	if includeReadingText then set entryText to entryText & "— The Readings —" & linefeed & linefeed & readingsText
-	set entryText to entryText & "Source: " & readingURL & linefeed
+	set entryText to headerLine & linefeed & subLine & linefeed & linefeed & (opening of parts) & linefeed & linefeed
+	set refls to reflections of parts
+	repeat with i from 1 to count of readingsList
+		set r to item i of readingsList
+		set h to my textOr(|heading| of r, "Reading")
+		set c to my textOr(|cite| of r, "")
+		set entryText to entryText & my upperText(h) & " — " & c & linefeed & linefeed
+		if includeReadingText then set entryText to entryText & (|passage| of r) & linefeed & linefeed
+		set refl to ""
+		if i ≤ (count of refls) then set refl to item i of refls as text
+		if refl is not "" then set entryText to entryText & "Reflect" & linefeed & refl & linefeed & linefeed
+	end repeat
+	set entryText to entryText & (closing of parts) & linefeed & linefeed & "Source: " & readingURL & linefeed
 
 	-- 4. Save a copy, then send to Journal
 	set filePath to my saveEntry(entryText, isoDate)
@@ -160,14 +168,20 @@ var t=document.querySelector('.b-lectionary h2')||document.querySelector('.wr-bl
 if(t){out.title=clean(t.innerText);}
 var m=(document.body.innerText||'').match(/Lectionary:[ ]*([0-9]+)/);
 if(m){out.lectionary=m[1];}
-var blocks=document.querySelectorAll('.b-verse');
-for(var i=0;i<blocks.length;i++){
-var b=blocks[i];
-var h=b.querySelector('.content-header .name')||b.querySelector('h3');
-var c=b.querySelector('.content-header .address')||b.querySelector('.address');
-var p=b.querySelector('.content-body');
-if(!p){continue;}
-out.readings.push({heading:h?clean(h.innerText):'Reading',cite:c?clean(c.innerText):'',passage:clean(p.innerText)});
+var heads=document.querySelectorAll('.b-verse .content-header');
+for(var i=0;i<heads.length;i++){
+var hd=heads[i];
+var h=hd.querySelector('.name')||hd.querySelector('h3');
+var c=hd.querySelector('.address');
+var parts=[];
+var body=hd.parentElement.querySelector('.content-body');
+if(body){parts.push(body.innerText);}else{
+for(var s=hd.nextElementSibling;s;s=s.nextElementSibling){
+if(s.classList.contains('content-header')||s.querySelector('.content-header')){break;}
+parts.push(s.innerText);}}
+var passage=clean(parts.join(NL));
+if(!passage){continue;}
+out.readings.push({heading:h?clean(h.innerText):'Reading',cite:c?clean(c.innerText):'',passage:passage});
 }
 if(out.readings.length===0){
 var main=document.querySelector('main')||document.body;
@@ -179,18 +193,20 @@ end extractionJS
 
 -- ===================== Prompt generation =====================
 
-on promptsFromClaude(apiKey, dayTitle, theDate, readingsText)
-	set systemPrompt to "You are a warm, theologically careful Catholic spiritual director. From the day's Mass readings you write a short guided prayer time for a personal journal. Stay faithful to Catholic teaching and the Church's reading of Scripture; do not invent details that are not in the readings. Quote only brief phrases from the readings. Write plain text only: no Markdown symbols such as #, *, or **. Use the section headings exactly as given, each on its own line, followed by a blank line."
+on promptsFromClaude(apiKey, dayTitle, theDate, readingsList, readingsText)
+	set systemPrompt to "You are a warm, theologically careful Catholic spiritual director. From the day's Mass readings you write a short guided prayer time for a personal journal. Stay faithful to Catholic teaching and the Church's reading of Scripture; do not invent details that are not in the readings. Quote only brief phrases from the readings. Inside every text value write plain text only: no Markdown symbols such as #, *, or **. Reply with one JSON object and nothing else."
+	set readingNames to ""
+	repeat with i from 1 to count of readingsList
+		set r to item i of readingsList
+		set readingNames to readingNames & i & ". " & my textOr(|heading| of r, "Reading") & " (" & my textOr(|cite| of r, "") & ")" & linefeed
+	end repeat
 	set userPrompt to "Liturgical day: " & dayTitle & linefeed & "Date: " & (date string of theDate) & linefeed & linefeed & ¬
-		"Write today's prayer and meditation prompts with these sections:" & linefeed & ¬
-		"THEME — one sentence naming the thread that ties the readings together." & linefeed & ¬
-		"OPENING PRAYER — 3 to 4 sentences addressed to God, drawing on today's readings." & linefeed & ¬
-		"LECTIO DIVINA — Read: name one Gospel word or phrase to linger on. Meditate: two questions. Pray: a one-line prayer to speak in your own words. Rest: one sentence inviting silent contemplation." & linefeed & ¬
-		"REFLECTING ON EACH READING — for every reading, its name and citation, a one-sentence summary, and two personal journaling questions." & linefeed & ¬
-		"TODAY'S RESOLUTION — one small, concrete action for today." & linefeed & ¬
-		"EVENING EXAMEN — two questions to review the day in light of the readings." & linefeed & ¬
-		"CLOSING PRAYER — 2 to 3 sentences, ending with Amen." & linefeed & linefeed & ¬
-		"Today's readings:" & linefeed & linefeed & readingsText
+		"Return a JSON object with exactly these keys:" & linefeed & ¬
+		"\"opening\": text with the headings OPENING PRAYER (3 to 4 sentences addressed to God, drawing on today's readings) and LECTIO DIVINA (Read: one Gospel word or phrase to linger on. Meditate: two questions. Pray: a one-line prayer. Rest: one sentence inviting silence). Put each heading on its own line followed by a blank line." & linefeed & ¬
+		"\"reflections\": an array with exactly one string per reading below, in the same order. Each string is a one-sentence summary followed by two personal journaling questions, each question on its own line starting with the character •. For the Alleluia or Gospel Acclamation use an empty string." & linefeed & ¬
+		"\"closing\": text with the headings TODAY'S RESOLUTION (one small, concrete action for today), EVENING EXAMEN (two questions to review the day in light of the readings, each starting with •) and CLOSING PRAYER (2 to 3 sentences ending with Amen). Each heading on its own line followed by a blank line." & linefeed & linefeed & ¬
+		"The readings, in order:" & linefeed & readingNames & linefeed & ¬
+		"Full text:" & linefeed & linefeed & readingsText
 
 	set ca to current application
 	set body to {|model|:claudeModel, |max_tokens|:2000, |system|:systemPrompt, |messages|:{{|role|:"user", |content|:userPrompt}}}
@@ -226,57 +242,78 @@ on promptsFromClaude(apiKey, dayTitle, theDate, readingsText)
 		end try
 	end repeat
 	if outText is "" then error "Empty response from Claude"
-	return outText
+	-- Take the JSON object even if it came wrapped in a code fence.
+	set o1 to offset of "{" in outText
+	if o1 = 0 then error "Claude did not return JSON"
+	set jsonPart to text o1 thru -1 of outText
+	set rev to reverse of (characters of jsonPart) as text
+	set o2 to offset of "}" in rev
+	set jsonPart to text 1 thru ((length of jsonPart) - o2 + 1) of jsonPart
+	set obj to my parseJSON(jsonPart)
+	set refls to {}
+	repeat with x in (|reflections| of obj)
+		set end of refls to (x as text)
+	end repeat
+	return {opening:(|opening| of obj) as text, reflections:refls, closing:(|closing| of obj) as text}
 end promptsFromClaude
 
 -- Works with no network beyond USCCB and no API key.
+-- Returns {opening:, reflections: (one per reading, "" for none), closing:}.
 on offlinePrompts(readingsList)
 	set gospelCite to ""
-	set psalmCite to ""
-	set firstCite to ""
-	set psalmResponse to ""
 	repeat with r in readingsList
-		set h to my textOr(|heading| of r, "")
-		set c to my textOr(|cite| of r, "")
-		if h contains "Gospel" and gospelCite is "" then set gospelCite to c
-		if h contains "Psalm" and psalmCite is "" then
-			set psalmCite to c
-			try
-				set psalmResponse to paragraph 1 of (|passage| of r)
-			end try
-		end if
-		if (h contains "Reading 1" or h contains "Reading I") and firstCite is "" then set firstCite to c
+		if my textOr(|heading| of r, "") contains "Gospel" and gospelCite is "" then set gospelCite to my textOr(|cite| of r, "")
 	end repeat
 
-	set t to "OPENING PRAYER" & linefeed & linefeed & ¬
-		"Come, Holy Spirit. Quiet my heart and open my ears, so that the Word I read today may take root in me and bear fruit. Through Christ our Lord. Amen." & linefeed & linefeed
-	set t to t & "LECTIO DIVINA" & linefeed & linefeed & ¬
+	set opening to "OPENING PRAYER" & linefeed & linefeed & ¬
+		"Come, Holy Spirit. Quiet my heart and open my ears, so that the Word I read today may take root in me and bear fruit. Through Christ our Lord. Amen." & linefeed & linefeed & ¬
+		"LECTIO DIVINA" & linefeed & linefeed & ¬
 		"Read: Read the Gospel (" & gospelCite & ") slowly, twice. Underline the word or phrase that catches you." & linefeed & ¬
 		"Meditate: Why might God have drawn my attention to that phrase today? Where in my life does it touch something real?" & linefeed & ¬
 		"Pray: Speak to Jesus honestly about what stirred in you: gratitude, resistance, longing, or need." & linefeed & ¬
-		"Rest: Sit in silence for two or three minutes, simply letting yourself be with him." & linefeed & linefeed
-	set t to t & "REFLECTING ON EACH READING" & linefeed & linefeed
-	if firstCite is not "" then set t to t & "First Reading (" & firstCite & ")" & linefeed & ¬
-		"• What does this passage reveal about who God is?" & linefeed & ¬
-		"• Which person or moment in it do I most identify with, and why?" & linefeed & linefeed
-	if psalmCite is not "" then
-		set t to t & "Responsorial Psalm (" & psalmCite & ")" & linefeed
-		if psalmResponse is not "" then set t to t & "Response: " & psalmResponse & linefeed
-		set t to t & "• Pray the response slowly several times today. What does it ask of me?" & linefeed & ¬
-			"• When have I lived this psalm's prayer myself?" & linefeed & linefeed
-	end if
-	if gospelCite is not "" then set t to t & "Gospel (" & gospelCite & ")" & linefeed & ¬
-		"• What is Jesus inviting me to believe, change, or do?" & linefeed & ¬
-		"• If I had been there, what would I have said to him afterward?" & linefeed & linefeed
-	set t to t & "TODAY'S RESOLUTION" & linefeed & linefeed & ¬
-		"Choose one concrete way to live today's Gospel before evening, and write it here: ______" & linefeed & linefeed
-	set t to t & "EVENING EXAMEN" & linefeed & linefeed & ¬
+		"Rest: Sit in silence for two or three minutes, simply letting yourself be with him."
+
+	set refls to {}
+	repeat with r in readingsList
+		set h to my textOr(|heading| of r, "")
+		set q to ""
+		if h contains "Gospel" then
+			set q to "• What is Jesus inviting me to believe, change, or do?" & linefeed & ¬
+				"• If I had been there, what would I have said to him afterward?"
+		else if h contains "Psalm" then
+			set resp to ""
+			try
+				set resp to paragraph 1 of (|passage| of r)
+			end try
+			if resp is not "" and not includeReadingText then set q to "Response: " & resp & linefeed
+			set q to q & "• Pray the response slowly several times today. What does it ask of me?" & linefeed & ¬
+				"• When have I lived this psalm's prayer myself?"
+		else if h contains "Alleluia" or h contains "Verse" or h contains "Sequence" then
+			set q to ""
+		else if h contains "II" or h contains "2" then
+			set q to "• What does this passage ask of me as a member of the Church?" & linefeed & ¬
+				"• Which line encourages me, and which one challenges me?"
+		else
+			set q to "• What does this passage reveal about who God is?" & linefeed & ¬
+				"• Which person or moment in it do I most identify with, and why?"
+		end if
+		set end of refls to q
+	end repeat
+
+	set closing to "TODAY'S RESOLUTION" & linefeed & linefeed & ¬
+		"Choose one concrete way to live today's Gospel before evening, and write it here: ______" & linefeed & linefeed & ¬
+		"EVENING EXAMEN" & linefeed & linefeed & ¬
 		"• Where did I notice God's presence today?" & linefeed & ¬
-		"• Where did I live today's Word, and where did I resist it?" & linefeed & linefeed
-	set t to t & "CLOSING PRAYER" & linefeed & linefeed & ¬
+		"• Where did I live today's Word, and where did I resist it?" & linefeed & linefeed & ¬
+		"CLOSING PRAYER" & linefeed & linefeed & ¬
 		"Lord, your word is a lamp for my feet. Help me carry what I received today into every encounter, and bring me back to you tomorrow. Amen."
-	return t
+	return {opening:opening, reflections:refls, closing:closing}
 end offlinePrompts
+
+on upperText(t)
+	set ca to current application
+	return ((ca's NSString's stringWithString:t)'s uppercaseString()) as text
+end upperText
 
 -- ===================== Output =====================
 
@@ -294,7 +331,7 @@ on sendToJournal(entryText, filePath)
 	-- Preferred: a Shortcut that uses Journal's "Create Journal Entry" action.
 	try
 		set shortcutNames to paragraphs of (do shell script "/usr/bin/shortcuts list")
-		if shortcutNames contains journalShortcutName then
+		if journalShortcutName is not "" and shortcutNames contains journalShortcutName then
 			do shell script "/usr/bin/shortcuts run " & quoted form of journalShortcutName & " --input-path " & quoted form of filePath
 			return "Shortcut"
 		end if
@@ -312,7 +349,8 @@ on sendToJournal(entryText, filePath)
 		if not (exists process "Journal") then error "Journal did not open."
 		tell process "Journal"
 			set frontmost to true
-			delay 2 -- let the window and any Touch ID unlock finish
+			tell application "Journal" to activate
+			delay 2 -- let the window finish opening (the Journal lock must be off)
 			-- Prefer File > New Entry (whatever Journal names it); fall back to Cmd-N.
 			set madeNew to false
 			try
@@ -326,17 +364,58 @@ on sendToJournal(entryText, filePath)
 				end repeat
 			end try
 			if not madeNew then keystroke "n" using command down
-			delay 2
-			-- Paste via Edit > Paste if present, otherwise Cmd-V.
-			try
-				click menu item "Paste" of menu 1 of menu bar item "Edit" of menu bar 1
-			on error
-				keystroke "v" using command down
-			end try
+			delay 2.5
 		end tell
 	end tell
+	-- Journal ignores Edit > Paste and System Events keystrokes sent by scripts,
+	-- and setting the text through Accessibility crashes it on long entries.
+	-- A Cmd-V posted at the hardware (HID) level works, so send that instead.
+	-- HID events go to the frontmost app, so bring Journal forward first.
+	tell application "Journal" to activate
+	delay 1
+	tell application "System Events"
+		set frontName to name of (first process whose frontmost is true)
+		if frontName is not "Journal" then error "Journal was not in front when it was time to paste."
+	end tell
+	-- A new entry opens with the cursor in the one-line Title field, which would
+	-- flatten a multi-line paste. So paste line 1 (the liturgical day) as the
+	-- title, press Return to move into the body, then paste the rest there.
+	set nl to offset of linefeed in entryText
+	if nl > 1 and nl < (length of entryText) then
+		set titleText to text 1 thru (nl - 1) of entryText
+		set bodyText to text (nl + 1) thru -1 of entryText
+	else
+		set titleText to "Daily Readings"
+		set bodyText to entryText
+	end if
+	set the clipboard to titleText
+	delay 0.3
+	my hardwareKey(9, true) -- Cmd-V into Title
+	delay 1.2
+	my hardwareKey(36, false) -- Return: Title -> body ("Start writing…")
+	delay 1.2
+	set the clipboard to bodyText
+	delay 0.3
+	my hardwareKey(9, true) -- Cmd-V into the body
+	delay 2
 	return "Journal (pasted)"
 end sendToJournal
+
+-- Posts one key press at the hardware (HID) level, which Journal accepts
+-- (it ignores System Events keystrokes). keyCode 9 = V, 36 = Return.
+on hardwareKey(keyCode, withCommand)
+	if withCommand then
+		set flagJS to "$.CGEventSetFlags(d,$.kCGEventFlagMaskCommand);$.CGEventSetFlags(u,$.kCGEventFlagMaskCommand);"
+	else
+		set flagJS to "$.CGEventSetFlags(d,0);$.CGEventSetFlags(u,0);"
+	end if
+	set jxa to "ObjC.import('CoreGraphics');" & ¬
+		"var src=$.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);" & ¬
+		"var d=$.CGEventCreateKeyboardEvent(src," & keyCode & ",true);" & ¬
+		"var u=$.CGEventCreateKeyboardEvent(src," & keyCode & ",false);" & flagJS & ¬
+		"$.CGEventPost($.kCGHIDEventTap,d);delay(0.05);$.CGEventPost($.kCGHIDEventTap,u);'ok'"
+	do shell script "/usr/bin/osascript -l JavaScript -e " & quoted form of jxa
+end hardwareKey
 
 -- ===================== Helpers =====================
 
