@@ -57,5 +57,5 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
 ## Next steps
 - Confirm the applet's first run: the permission prompts, then the Accessibility grant. Check `~/Library/Logs/DailyReadingsToJournal.log` and Journal.
 - Optional: add an API key with `security add-generic-password -a "$USER" -s anthropic-api-key -w`, then test the Claude path. It expects JSON (`opening`, `reflections[]`, `closing`) and falls back to the template on any error.
-- Pushing from the iMac needs GitHub credentials (none are set up; `git push` fails with "could not read Username"). Commits from Nov 29 are local until then.
+- Pushing from the iMac: the `origin` remote is HTTPS and has no stored credentials, but the SSH key `~/.ssh/id_ed25519_github` works. Push with `git push git@github.com:bipolardefensesystem-a11y/bpds-privacy-policy.git claude/eloquent-cerf-6n0bh1` (or switch `origin` to the SSH URL).
 - Optional: replace `sample-2026-11-27.txt` with an example in the current layout.
