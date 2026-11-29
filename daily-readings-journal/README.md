@@ -1,6 +1,6 @@
 # Daily Readings → Prayer Prompts → Journal (macOS)
 
-Every morning this workflow:
+Each morning, when you open the **Daily Readings** applet (or on a schedule, if you prefer), this workflow:
 
 1. Opens today's USCCB Daily Readings in **Safari** (`bible.usccb.org/bible/readings/MMDDYY.cfm`).
 2. Pulls out the day's title, lectionary number, and each reading (citation and text).
@@ -22,7 +22,8 @@ Every morning this workflow:
 |---|---|
 | `DailyReadingsToJournal.applescript` | The workflow. Settings are at the top. |
 | `com.dailyreadings.journal.plist` | LaunchAgent that runs it daily (6:00 AM by default). |
-| `install.sh` | Compiles the script, installs the schedule, and can store your API key. |
+| `build-applet.sh` | Builds **Daily Readings.app** in `~/Applications`, so you can start it yourself. |
+| `install.sh` | Optional: runs it on a daily schedule instead, and can store your API key. |
 | `sample-2026-11-27.txt` | Example output. |
 
 ## Setup (about 10 minutes)
@@ -35,19 +36,29 @@ Then **Develop** menu → check **Allow JavaScript from Apple Events**.
 - **Turn off Journal's lock** (Journal → Settings). A locked Journal asks for Touch ID, which a scheduled run can't answer.
 - **Accessibility:** System Settings → Privacy & Security → Accessibility. Turn on whatever runs the script (Terminal, Script Editor, `osascript`, or your Automator app). See "How the Journal step works" below.
 
-### 3. Install
+### 3. Build the applet (recommended)
 ```bash
 cd daily-readings-journal
-chmod +x install.sh
-./install.sh          # or: ./install.sh 5 30   for 5:30 AM
+./build-applet.sh
 ```
-The installer offers to store an Anthropic API key (from console.anthropic.com) in Keychain under the name `anthropic-api-key`. It's optional.
+This creates **Daily Readings.app** in `~/Applications`. Drag it to your Dock if you like.
 
-### 4. Run it once by hand
+### 4. First run
+Open **Daily Readings** and click **Allow** on each prompt (Safari, Journal, System Events). Then turn on **Daily Readings** in System Settings → Privacy & Security → **Accessibility**.
+
+After that, open it each morning as you begin your prayer. It takes about 30 seconds; don't type until Journal shows the new entry. If today's entry was already added, it asks before adding another.
+
+If you rebuild the app, turn its Accessibility switch off and on again (macOS treats a rebuilt app as new).
+
+### Optional: run on a schedule instead
 ```bash
-osascript ~/Library/Scripts/DailyReadingsToJournal.scpt
+./install.sh          # 6:00 AM daily, or: ./install.sh 5 30
 ```
-Approve each macOS permission prompt (control Safari, Journal, System Events). After that, the scheduled runs work unattended.
+The Mac must be awake, unlocked, and idle at that time. To turn the schedule off again:
+```bash
+launchctl bootout gui/$(id -u)/com.dailyreadings.journal; rm ~/Library/LaunchAgents/com.dailyreadings.journal.plist
+```
+The installer also offers to store an Anthropic API key (from console.anthropic.com) in Keychain under the name `anthropic-api-key`. It's optional.
 
 ## Using Automator instead of (or alongside) launchd
 

@@ -15,11 +15,15 @@ A run with no help put a correct entry in Journal:
 
 Prompts come from the offline template. No Anthropic API key is set up, so the Claude path is written but **untested**.
 
+## How it's run now
+The user starts it each morning with **Daily Readings.app** (`~/Applications`), built by `build-applet.sh`. The 6:00 AM LaunchAgent was **removed** at the user's request; `install.sh` can bring it back. The applet writes a marker file (`~/Documents/Daily Readings/.YYYY-MM-DD.added`) and asks before adding a second entry on the same day.
+
 ## Files (`daily-readings-journal/` on branch `claude/eloquent-cerf-6n0bh1`)
 | File | Purpose |
 |---|---|
 | `DailyReadingsToJournal.applescript` | The workflow. Settings are at the top. |
 | `com.dailyreadings.journal.plist` | LaunchAgent template, daily at 6:00 AM. |
+| `build-applet.sh` | Builds and ad hoc signs `~/Applications/Daily Readings.app`. |
 | `install.sh` | Compiles to `~/Library/Scripts/DailyReadingsToJournal.scpt` and loads the LaunchAgent. It offers to store an API key in Keychain (`anthropic-api-key`). |
 | `README.md` | Setup and troubleshooting. |
 
@@ -38,10 +42,10 @@ Prompts come from the offline template. No Anthropic API key is set up, so the C
 
 ## Requirements at run time
 - Safari: Develop → **Allow JavaScript from Apple Events** must be on (it is).
-- Accessibility for whatever runs the script. Under launchd that is `osascript`. **Not yet verified for the launchd run.**
+- Accessibility for **Daily Readings.app**. It must be granted again after each rebuild, because the ad hoc signature changes.
 - Mac awake, logged in, and unlocked. Nobody typing during the run (about 30 seconds), because HID key presses go to the frontmost app. The script checks that Journal is in front before pasting and stops if it isn't.
 
 ## Next steps
-- Confirm the first **scheduled** 6:00 AM run works. Check `~/Library/Logs/DailyReadingsToJournal.log` and Journal. If the paste step fails under launchd, grant Accessibility to `/usr/bin/osascript`, or have the LaunchAgent run a small Automator app that has the permission.
+- Confirm the applet's first run: the permission prompts, then the Accessibility grant. Check `~/Library/Logs/DailyReadingsToJournal.log` and Journal.
 - Optional: add an API key with `security add-generic-password -a "$USER" -s anthropic-api-key -w`, then test the Claude path. It expects JSON (`opening`, `reflections[]`, `closing`) and falls back to the template on any error.
 - Optional: replace `sample-2026-11-27.txt` with an example in the current layout.

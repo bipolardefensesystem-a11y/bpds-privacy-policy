@@ -3,8 +3,8 @@
 -- writes prayer & meditation prompts, saves a copy to disk, and adds the
 -- entry to Apple Journal.
 --
--- Runs from: Script Editor, Automator ("Run AppleScript" action),
--- osascript, or launchd (see com.dailyreadings.journal.plist).
+-- Runs from: the "Daily Readings" applet (see build-applet.sh), Script Editor,
+-- Automator ("Run AppleScript" action), osascript, or launchd.
 --
 -- One-time requirement: Safari > Settings > Advanced > "Show features for
 -- web developers", then Develop menu > "Allow JavaScript from Apple Events".
@@ -32,7 +32,7 @@ on run
 			set alertMsg to errMsg & return & return & "Details: ~/Library/Logs/DailyReadingsToJournal.log"
 			display alert "Daily Readings stopped" message alertMsg as warning
 		end if
-		error errMsg number errNum
+		return
 	end try
 end run
 
@@ -41,6 +41,14 @@ on mainWorkflow()
 	set theDate to current date
 	set readingURL to my readingsURLForDate(theDate)
 	set isoDate to my isoDateString(theDate)
+
+	-- 0. If today's entry was already added, ask before adding another.
+	set markerPath to (POSIX path of (path to home folder)) & archiveSubfolder & "/." & isoDate & ".added"
+	if (do shell script "test -e " & quoted form of markerPath & " && echo yes || echo no") is "yes" then
+		set addedAt to do shell script "/usr/bin/stat -f '%Sm' -t '%-I:%M %p' " & quoted form of markerPath
+		activate
+		display dialog "Today's readings were already added to Journal at " & addedAt & "." buttons {"Cancel", "Add Another"} default button "Cancel" cancel button "Cancel" with title "Daily Readings" with icon note
+	end if
 
 	-- 1. Read the page in Safari
 	my logLine("Opening " & readingURL)
@@ -100,6 +108,7 @@ on mainWorkflow()
 	my logLine("Saved " & filePath)
 	set method to my sendToJournal(entryText, filePath)
 	my logLine("Sent to Journal via " & method)
+	do shell script "touch " & quoted form of markerPath
 
 	display notification dayTitle & " — added via " & method & " (prompts: " & promptSource & ")" with title "Daily Readings"
 	return filePath
