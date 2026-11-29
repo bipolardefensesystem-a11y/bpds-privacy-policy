@@ -11,7 +11,7 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
    - Lectio Divina, right after the Gospel
    - Today's Resolution, Evening Examen, and Closing Prayer
    - **iPad-ready drawing boxes** (blank) after each reading's Reflect questions, after Lectio Divina, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
-   - If an Anthropic API key is stored in your Keychain, Claude writes prompts for that day's specific readings.
+   - If an Anthropic API key is stored in your Keychain, Claude (Opus 5.5) writes prompts for that day's specific readings and liturgical season. The reply comes back in a fixed JSON shape; if anything goes wrong (network, refusal, no key), the built-in template is used instead.
    - Without a key, a built-in template fills in the day's citations and Psalm response.
 4. Saves a copy to `~/Documents/Daily Readings/YYYY-MM-DD.txt`.
 5. Adds the entry to **Journal**.
@@ -80,7 +80,7 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 |---|---|---|
 | `journalShortcutName` | `""` (off) | Only set this to a Shortcut that itself creates the Journal entry. Otherwise the script pastes into Journal. |
 | `useClaude` | `true` | Use Claude when a key is in Keychain |
-| `claudeModel` | `claude-sonnet-5-5` | Model for the prompts |
+| `claudeModel` | `claude-opus-5-5` | Model for the prompts |
 | `includeReadingText` | `true` | Add the full readings below the prompts |
 | `archiveSubfolder` | `Documents/Daily Readings` | Where the copies are saved |
 | `quitSafariIfItWasClosed` | `true` | Quit Safari afterward if it wasn't already open |

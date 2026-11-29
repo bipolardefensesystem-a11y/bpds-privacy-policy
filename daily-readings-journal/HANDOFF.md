@@ -13,7 +13,7 @@ A run with no help put a correct entry in Journal:
 - **Title:** the liturgical day ("First Sunday of Advent")
 - **Body:** the date and lectionary line; the Opening Prayer; each reading's text followed by its **Reflect** questions and a drawing box; **Lectio Divina** (moved after the Gospel, Nov 29) and a box; Today's Resolution and a box; the Evening Examen and a box; the Closing Prayer; the source link.
 
-Prompts come from the offline template. No Anthropic API key is set up, so the Claude path is written but **untested**.
+Prompts: with an API key in Keychain (`anthropic-api-key`), Claude writes them for each day's readings. The request uses model `claude-opus-5-5`, `anthropic-version: 2026-10-21`, `output_config` effort `high` plus a `json_schema` format (`opening`, `reflections[]`, `closing`), and server-side fallbacks (`fallbacks: "default"` with beta `server-side-fallback-2026-07-01`). A refusal or a reply cut off at `max_tokens` raises an error, and the script falls back to the template. The request body was verified offline on Nov 29; the first live call is pending the user's key.
 
 ## How it's run now
 The user starts it each morning with **Daily Readings.app** (`~/Applications`), built by `build-applet.sh`. The 6:00 AM LaunchAgent was **removed** at the user's request; `install.sh` can bring it back. The applet writes a marker file (`~/Documents/Daily Readings/.YYYY-MM-DD.added`) and asks before adding a second entry on the same day.

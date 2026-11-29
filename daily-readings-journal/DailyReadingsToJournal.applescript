@@ -16,7 +16,7 @@ use scripting additions
 -- ===================== Settings =====================
 property journalShortcutName : "" -- Optional: name of a Shortcut that itself creates the Journal entry. Leave "" to paste via Journal's File > New Entry.
 property useClaude : true -- false = always use the built-in offline prompt template
-property claudeModel : "claude-sonnet-5-5"
+property claudeModel : "claude-opus-5-5"
 property keychainService : "anthropic-api-key" -- Keychain item holding your Anthropic API key
 property archiveSubfolder : "Documents/Daily Readings" -- relative to your home folder
 property includeReadingText : true -- append the full reading text below the prompts
@@ -222,35 +222,21 @@ end extractionJS
 -- ===================== Prompt generation =====================
 
 on promptsFromClaude(apiKey, dayTitle, theDate, readingsList, readingsText)
-	set systemPrompt to "You are a warm, theologically careful Catholic spiritual director. From the day's Mass readings you write a short guided prayer time for a personal journal. Stay faithful to Catholic teaching and the Church's reading of Scripture; do not invent details that are not in the readings. Quote only brief phrases from the readings. Inside every text value write plain text only: no Markdown symbols such as #, *, or **. Reply with one JSON object and nothing else."
-	set readingNames to ""
-	repeat with i from 1 to count of readingsList
-		set r to item i of readingsList
-		set readingNames to readingNames & i & ". " & my textOr(|heading| of r, "Reading") & " (" & my textOr(|cite| of r, "") & ")" & linefeed
-	end repeat
-	set userPrompt to "Liturgical day: " & dayTitle & linefeed & "Date: " & (date string of theDate) & linefeed & linefeed & ¬
-		"Return a JSON object with exactly these keys:" & linefeed & ¬
-		"\"opening\": text with the headings OPENING PRAYER (3 to 4 sentences addressed to God, drawing on today's readings) and LECTIO DIVINA (Read: one Gospel word or phrase to linger on. Meditate: two questions. Pray: a one-line prayer. Rest: one sentence inviting silence). Put each heading on its own line followed by a blank line." & linefeed & ¬
-		"\"reflections\": an array with exactly one string per reading below, in the same order. Each string is a one-sentence summary followed by two personal journaling questions, each question on its own line starting with the character •. For the Alleluia or Gospel Acclamation use an empty string." & linefeed & ¬
-		"\"closing\": text with the headings TODAY'S RESOLUTION (one small, concrete action for today), EVENING EXAMEN (two questions to review the day in light of the readings, each starting with •) and CLOSING PRAYER (2 to 3 sentences ending with Amen). Each heading on its own line followed by a blank line." & linefeed & linefeed & ¬
-		"The readings, in order:" & linefeed & readingNames & linefeed & ¬
-		"Full text:" & linefeed & linefeed & readingsText
-
 	set ca to current application
-	set body to {|model|:claudeModel, |max_tokens|:2000, |system|:systemPrompt, |messages|:{{|role|:"user", |content|:userPrompt}}}
-	set jsonData to ca's NSJSONSerialization's dataWithJSONObject:body options:0 |error|:(missing value)
+	set jsonData to my claudeRequestBody(dayTitle, theDate, readingsList, readingsText)
 
 	set tmpDir to POSIX path of (path to temporary items from user domain)
 	set reqPath to tmpDir & "daily-readings-request.json"
 	set hdrPath to tmpDir & "daily-readings-headers.txt"
 	jsonData's writeToFile:reqPath atomically:true
 	-- The key goes into a private header file, not onto the command line.
-	set hdr to ca's NSString's stringWithString:("x-api-key: " & apiKey & linefeed & "anthropic-version: 2023-06-01" & linefeed & "content-type: application/json" & linefeed)
+	-- server-side-fallback: if a safety check declines, the API retries on another model in the same call.
+	set hdr to ca's NSString's stringWithString:("x-api-key: " & apiKey & linefeed & "anthropic-version: 2026-10-21" & linefeed & "anthropic-beta: server-side-fallback-2026-07-01" & linefeed & "content-type: application/json" & linefeed)
 	hdr's writeToFile:hdrPath atomically:true encoding:(ca's NSUTF8StringEncoding) |error|:(missing value)
 	do shell script "chmod 600 " & quoted form of hdrPath
 
 	try
-		set responseText to do shell script "/usr/bin/curl -sS --max-time 180 -H @" & quoted form of hdrPath & " --data-binary @" & quoted form of reqPath & " https://api.anthropic.com/v1/messages" without altering line endings
+		set responseText to do shell script "/usr/bin/curl -sS --max-time 300 -H @" & quoted form of hdrPath & " --data-binary @" & quoted form of reqPath & " https://api.anthropic.com/v1/messages" without altering line endings
 	on error e
 		do shell script "rm -f " & quoted form of hdrPath & " " & quoted form of reqPath
 		error "Network error: " & e
@@ -263,6 +249,12 @@ on promptsFromClaude(apiKey, dayTitle, theDate, readingsList, readingsText)
 		set apiMessage to |message| of (|error| of resp)
 	end try
 	if apiMessage is not missing value then error "API error: " & apiMessage
+	set stopReason to ""
+	try
+		set stopReason to |stop_reason| of resp as text
+	end try
+	if stopReason is "refusal" then error "Claude declined this request"
+	if stopReason is "max_tokens" then error "Claude's reply was cut off"
 	set outText to ""
 	repeat with block in (|content| of resp)
 		try
@@ -270,20 +262,38 @@ on promptsFromClaude(apiKey, dayTitle, theDate, readingsList, readingsText)
 		end try
 	end repeat
 	if outText is "" then error "Empty response from Claude"
-	-- Take the JSON object even if it came wrapped in a code fence.
-	set o1 to offset of "{" in outText
-	if o1 = 0 then error "Claude did not return JSON"
-	set jsonPart to text o1 thru -1 of outText
-	set rev to reverse of (characters of jsonPart) as text
-	set o2 to offset of "}" in rev
-	set jsonPart to text 1 thru ((length of jsonPart) - o2 + 1) of jsonPart
-	set obj to my parseJSON(jsonPart)
+	set obj to my parseJSON(outText)
 	set refls to {}
 	repeat with x in (|reflections| of obj)
 		set end of refls to (x as text)
 	end repeat
+	my logLine("Claude model used: " & (|model| of resp as text))
 	return {opening:(|opening| of obj) as text, reflections:refls, closing:(|closing| of obj) as text}
 end promptsFromClaude
+
+-- Builds the Messages API request body (as NSData) for today's prompts.
+on claudeRequestBody(dayTitle, theDate, readingsList, readingsText)
+	set ca to current application
+	set systemPrompt to "You are a Catholic spiritual director preparing a short guided prayer time for one person who prays privately with each day's Mass readings from the USCCB Lectionary and keeps a journal." & linefeed & linefeed & ¬
+		"Tailor everything to the specific readings you are given: draw on their own images, people, words and setting, so that the prayers and questions could only belong to this day. Let the liturgical day and season shape the tone; for example, in Advent, watchful and hopeful waiting for Christ's coming, both at Christmas and at the end of time." & linefeed & linefeed & ¬
+		"Stay faithful to the teaching of the Catholic Church, as in the Catechism of the Catholic Church, and to the Church's tradition of reading Scripture. Do not add facts, interpretations or claims that the readings and Church teaching do not support; when unsure, keep it simple. Quote only brief phrases from the readings. Address prayers to God, in a warm, reverent and plain voice." & linefeed & linefeed & ¬
+		"Write plain text only: no Markdown symbols such as #, *, or **."
+	set readingNames to ""
+	repeat with i from 1 to count of readingsList
+		set r to item i of readingsList
+		set readingNames to readingNames & i & ". " & my textOr(|heading| of r, "Reading") & " (" & my textOr(|cite| of r, "") & ")" & linefeed
+	end repeat
+	set userPrompt to "Liturgical day: " & dayTitle & linefeed & "Date: " & (date string of theDate) & linefeed & linefeed & ¬
+		"Fill in these three fields:" & linefeed & ¬
+		"opening: the heading OPENING PRAYER on its own line, a blank line, then 3 to 4 sentences addressed to God drawing on today's readings. Then a blank line, the heading LECTIO DIVINA on its own line, a blank line, and four lines starting \"Read: \" (one word or phrase from today's Gospel to linger on), \"Meditate: \" (two questions), \"Pray: \" (a one-line prayer) and \"Rest: \" (one sentence inviting silence)." & linefeed & ¬
+		"reflections: exactly one string per reading listed below, in the same order. Each is a one-sentence summary of that reading, then two personal journaling questions about it, each on its own line starting with the character •. For an Alleluia, Gospel Acclamation or Sequence, use an empty string." & linefeed & ¬
+		"closing: the heading TODAY'S RESOLUTION on its own line, a blank line, one small, concrete action for today drawn from the readings. Then a blank line, the heading EVENING EXAMEN, a blank line, two questions to review the day in light of the readings, each on its own line starting with •. Then a blank line, the heading CLOSING PRAYER, a blank line, and 2 to 3 sentences ending with Amen." & linefeed & linefeed & ¬
+		"The readings, in order:" & linefeed & readingNames & linefeed & ¬
+		"Full text:" & linefeed & linefeed & readingsText
+	set schema to {type:"object", additionalProperties:false, required:{"opening", "reflections", "closing"}, |properties|:{opening:{type:"string"}, reflections:{type:"array", |items|:{type:"string"}}, closing:{type:"string"}}}
+	set body to {|model|:claudeModel, |max_tokens|:16000, |system|:systemPrompt, |messages|:{{|role|:"user", |content|:userPrompt}}, |output_config|:{effort:"high", |format|:{type:"json_schema", schema:schema}}, fallbacks:"default"}
+	return ca's NSJSONSerialization's dataWithJSONObject:body options:0 |error|:(missing value)
+end claudeRequestBody
 
 -- Works with no network beyond USCCB and no API key.
 -- Returns {opening:, reflections: (one per reading, "" for none), closing:}.
