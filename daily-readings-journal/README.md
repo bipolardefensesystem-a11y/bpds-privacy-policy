@@ -28,6 +28,17 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
 | `install.sh` | Optional: runs it on a daily schedule instead, and can store your API key. |
 | `sample-2026-11-27.txt` | Example output. |
 
+## Two apps: Notes or Journal
+
+`build-applet.sh` builds two apps in `~/Applications` that share one workflow (the same readings and the same Claude-written prompts):
+
+| App | Puts the entry in | Notes |
+|---|---|---|
+| **Daily Readings Notes** | Apple Notes, iCloud folder **Journal** (`notesFolderName`) | Recommended for handwriting. Creates the note directly, with no clicks or key presses, in about 30 seconds, so you can keep using the Mac. Leaves blank space (`notesWritingLines`) after each prompt section for writing with Apple Pencil on the iPad. Needs only one-time Allow prompts. |
+| **Daily Readings** | Apple Journal | Pastes into Journal with simulated clicks and key presses and adds drawing boxes. Needs the System & App Protection Override permission and about 2 minutes without anyone typing. |
+
+Each app asks before adding a second entry on the same day; they track that separately.
+
 ## Setup (about 10 minutes)
 
 ### 1. Let Safari accept scripts (one time)

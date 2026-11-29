@@ -24,9 +24,17 @@ property quitSafariIfItWasClosed : true
 property addDrawingBoxes : true -- add a drawing box after each prompt section, for writing on iPad
 property drawingLabel : " " -- what goes in each box so Journal keeps it (it discards empty drawings). A single space is invisible; set e.g. "✎ Draw or write here" for a visible label.
 property drawMarker : "{{DRAW}}" -- internal placeholder; never shown
+property notesFolderName : "Journal" -- Apple Notes folder (in the default account, iCloud) for the Notes version
+property notesWritingLines : 8 -- empty lines left after each prompt section in Notes, for writing with Apple Pencil
+property outputTarget : "journal" -- "journal" or "notes"; set by the launcher app
 -- ====================================================
 
-on run
+on run argv
+	-- The "Daily Readings Notes" app passes {"notes"}; anything else means Journal.
+	set outputTarget to "journal"
+	try
+		if (count of argv) > 0 and (item 1 of argv as text) is "notes" then set outputTarget to "notes"
+	end try
 	try
 		return my mainWorkflow()
 	on error errMsg number errNum
@@ -50,11 +58,17 @@ on mainWorkflow()
 	set isoDate to my isoDateString(theDate)
 
 	-- 0. If today's entry was already added, ask before adding another.
-	set markerPath to (POSIX path of (path to home folder)) & archiveSubfolder & "/." & isoDate & ".added"
+	set markerName to "." & isoDate & ".added"
+	set targetName to "Journal"
+	if outputTarget is "notes" then
+		set markerName to "." & isoDate & ".notes.added"
+		set targetName to "Notes"
+	end if
+	set markerPath to (POSIX path of (path to home folder)) & archiveSubfolder & "/" & markerName
 	if (do shell script "test -e " & quoted form of markerPath & " && echo yes || echo no") is "yes" then
 		set addedAt to do shell script "/usr/bin/stat -f '%Sm' -t '%-I:%M %p' " & quoted form of markerPath
 		activate
-		display dialog "Today's readings were already added to Journal at " & addedAt & "." buttons {"Cancel", "Add Another"} default button "Cancel" cancel button "Cancel" with title "Daily Readings" with icon note
+		display dialog "Today's readings were already added to " & targetName & " at " & addedAt & "." buttons {"Cancel", "Add Another"} default button "Cancel" cancel button "Cancel" with title "Daily Readings" with icon note
 	end if
 
 	-- 1. Read the page in Safari
@@ -125,8 +139,12 @@ on mainWorkflow()
 	-- 4. Save a copy, then send to Journal
 	set filePath to my saveEntry(my replaceText(entryText, drawMarker & linefeed & linefeed, ""), isoDate)
 	my logLine("Saved " & filePath)
-	set method to my sendToJournal(entryText, filePath)
-	my logLine("Sent to Journal via " & method)
+	if outputTarget is "notes" then
+		set method to my sendToNotes(entryText)
+	else
+		set method to my sendToJournal(entryText, filePath)
+	end if
+	my logLine("Sent via " & method)
 	do shell script "touch " & quoted form of markerPath
 
 	display notification dayTitle & " — added via " & method & " (prompts: " & promptSource & ")" with title "Daily Readings"
@@ -379,6 +397,69 @@ on saveEntry(entryText, isoDate)
 	s's writeToFile:filePath atomically:true encoding:(ca's NSUTF8StringEncoding) |error|:(missing value)
 	return filePath
 end saveEntry
+
+-- Creates the day's note in Apple Notes. Notes can be scripted directly, so no
+-- clicks or key presses: the entry goes in as HTML in one step.
+on sendToNotes(entryText)
+	set html to my notesHTML(entryText)
+	tell application "Notes"
+		set acct to default account
+		if not (exists folder notesFolderName of acct) then make new folder at acct with properties {name:notesFolderName}
+		make new note at folder notesFolderName of acct with properties {body:html}
+	end tell
+	return "Notes (" & notesFolderName & " folder)"
+end sendToNotes
+
+-- Turns the plain-text entry into simple HTML for Notes: the first line as the
+-- title, headings in bold, and room to write after each prompt section.
+on notesHTML(entryText)
+	set ca to current application
+	set theLines to (my splitText(entryText, linefeed))
+	set spacer to ""
+	repeat notesWritingLines times
+		set spacer to spacer & "<div><br></div>"
+	end repeat
+	set html to ""
+	set isFirst to true
+	repeat with ln in theLines
+		set ln to ln as text
+		set esc to my htmlEscape(ln)
+		if isFirst then
+			set html to html & "<div><h1>" & esc & "</h1></div>"
+			set isFirst to false
+		else if ln is drawMarker then
+			set html to html & spacer
+		else if ln is "" then
+			set html to html & "<div><br></div>"
+		else if ln starts with "Source: " then
+			set u to text 9 thru -1 of ln
+			set html to html & "<div>Source: <a href=\"" & my htmlEscape(u) & "\">" & my htmlEscape(u) & "</a></div>"
+		else if ln is "Reflect" or my isHeading(ln) then
+			set html to html & "<div><b>" & esc & "</b></div>"
+		else
+			set html to html & "<div>" & esc & "</div>"
+		end if
+	end repeat
+	return html
+end notesHTML
+
+-- A heading is an all-capitals line such as "OPENING PRAYER" or "GOSPEL — Mark 13:33-37".
+on isHeading(ln)
+	if (length of ln) > 90 then return false
+	set firstPart to ln
+	if ln contains " — " then set firstPart to text 1 thru ((offset of " — " in ln) - 1) of ln
+	set ca to current application
+	set upperPart to ((ca's NSString's stringWithString:firstPart)'s uppercaseString()) as text
+	considering case
+		return (firstPart is upperPart) and (firstPart is not (((ca's NSString's stringWithString:firstPart)'s lowercaseString()) as text))
+	end considering
+end isHeading
+
+on htmlEscape(t)
+	set t to my replaceText(t, "&", "&amp;")
+	set t to my replaceText(t, "<", "&lt;")
+	return my replaceText(t, ">", "&gt;")
+end htmlEscape
 
 on sendToJournal(entryText, filePath)
 	-- Preferred: a Shortcut that uses Journal's "Create Journal Entry" action.
