@@ -25,7 +25,7 @@ property addDrawingBoxes : true -- add a drawing box after each prompt section, 
 property drawingLabel : " " -- what goes in each box so Journal keeps it (it discards empty drawings). A single space is invisible; set e.g. "✎ Draw or write here" for a visible label.
 property drawMarker : "{{DRAW}}" -- internal placeholder; never shown
 property notesFolderName : "Journal" -- Apple Notes folder (in the default account, iCloud) for the Notes version
-property notesWritingLines : 8 -- empty lines left after each prompt section in Notes, for writing with Apple Pencil
+property notesWritingLines : 3 -- empty lines left after each prompt section in Notes, for writing with Apple Pencil
 property outputTarget : "journal" -- "journal" or "notes"; set by the launcher app
 -- ====================================================
 
