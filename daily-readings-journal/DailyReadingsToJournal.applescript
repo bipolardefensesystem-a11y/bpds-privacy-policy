@@ -22,7 +22,7 @@ property archiveSubfolder : "Documents/Daily Readings" -- relative to your home 
 property includeReadingText : true -- append the full reading text below the prompts
 property quitSafariIfItWasClosed : true
 property addDrawingBoxes : true -- add a drawing box after each prompt section, for writing on iPad
-property drawingLabel : "✎ Draw or write here" -- small label inside each box (Journal discards empty drawings)
+property drawingLabel : " " -- what goes in each box so Journal keeps it (it discards empty drawings). A single space is invisible; set e.g. "✎ Draw or write here" for a visible label.
 property drawMarker : "{{DRAW}}" -- internal placeholder; never shown
 -- ====================================================
 
@@ -470,7 +470,7 @@ on addLabeledDrawing(textX, firstBodyLineY)
 	delay 1.5
 	set the clipboard to drawingLabel
 	delay 0.2
-	my hardwareKey(9, true) -- the label becomes a text box inside the drawing
+	my hardwareKey(9, true) -- becomes a (blank) text box inside the drawing, so it's kept
 	delay 1
 	-- Leave drawing mode: Done, then Edit Entry again.
 	my clickJournalDone()

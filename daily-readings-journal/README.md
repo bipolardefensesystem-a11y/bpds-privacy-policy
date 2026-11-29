@@ -9,7 +9,7 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
    - Opening Prayer and Lectio Divina
    - Each reading's full text, followed by its **Reflect** questions (none for the Alleluia)
    - Today's Resolution, Evening Examen, and Closing Prayer
-   - **iPad-ready drawing boxes** (labelled "✎ Draw or write here") after Lectio Divina, after each reading's Reflect questions, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
+   - **iPad-ready drawing boxes** (blank) after Lectio Divina, after each reading's Reflect questions, after Today's Resolution, and after the Evening Examen. Tap one on the iPad to write or draw with the Pencil. Turn them off with `addDrawingBoxes` in the script's settings.
    - If an Anthropic API key is stored in your Keychain, Claude writes prompts for that day's specific readings.
    - Without a key, a built-in template fills in the day's citations and Psalm response.
 4. Saves a copy to `~/Documents/Daily Readings/YYYY-MM-DD.txt`.
@@ -84,7 +84,7 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal
 | `archiveSubfolder` | `Documents/Daily Readings` | Where the copies are saved |
 | `quitSafariIfItWasClosed` | `true` | Quit Safari afterward if it wasn't already open |
 | `addDrawingBoxes` | `true` | Add a drawing box after each prompt section |
-| `drawingLabel` | `✎ Draw or write here` | Label inside each box (Journal discards empty drawings) |
+| `drawingLabel` | `" "` (a space) | Invisible text box in each drawing, so Journal keeps it (it discards empty drawings). Set a visible label if you like. |
 
 ## Troubleshooting
 
