@@ -73,6 +73,15 @@ launchctl bootout gui/$(id -u)/com.dailyreadings.journal; rm ~/Library/LaunchAge
 ```
 The installer also offers to store an Anthropic API key (from console.anthropic.com) in Keychain under the name `anthropic-api-key`. It's optional.
 
+### Optional: parish homily notes
+If `~/Library/Application Support/Daily Readings/homily-context.md` exists and isn't empty, its text is sent to Claude with each day's readings, labeled "Parish homily context (supplementary)". The readings and the liturgical day stay the main source; Claude is told to use the homily themes lightly (one or two prompts a day at most, only where they fit), giving the most weight to the newest week at the top of the file. Delete or empty the file to stop using it. It isn't part of this repository, because the notes are personal. The log says whether it was included.
+
+### Testing without adding an entry
+```bash
+osascript -e 'run script (POSIX file ((POSIX path of (path to application support folder from user domain)) & "Daily Readings/DailyReadingsToJournal.scpt")) with parameters {"dryrun"}'
+```
+This fetches the readings and writes the prompts to `~/Documents/Daily Readings/test-YYYY-MM-DD.txt` only: no note, no Journal entry, no marker file.
+
 ## Using Automator instead of (or alongside) launchd
 
 **Automator app you can double-click:**

@@ -18,6 +18,11 @@ Prompts: with an API key in Keychain (`anthropic-api-key`), Claude writes them f
 ## Notes version (added Nov 29, 2026; the user's main app now)
 Journal's inline drawing boxes turned out too limited for handwriting, so the user moved to Apple Notes. **Daily Readings Notes.app** (`com.dailyreadings.notes`) is a second launcher that runs the same workflow with `run script … with parameters {"notes"}`. The workflow's `on run argv` sets `outputTarget` to "notes", and `sendToNotes()` builds simple HTML (`notesHTML()`: an `<h1>` title, bold all-capitals headings and "Reflect", `notesWritingLines` (3) empty lines wherever `{{DRAW}}` is, and a linked source URL). It then runs `make new note at folder notesFolderName of default account` (iCloud, folder **Journal**, chosen by the user). No GUI scripting and no Accessibility permission. Its marker file is `.YYYY-MM-DD.notes.added`. Verified Nov 29 at 2:39 PM: the note was created with the formatting checked in Notes.
 
+## Parish homily context (added Nov 29, 2026)
+The user wants their parish's Advent homilies to guide the prompts. The notes live in `~/Library/Application Support/Daily Readings/homily-context.md` (personal; **not** in this public repo). The user adds a section at the top each Sunday. `homilyContext()` reads it as UTF-8; if it's non-empty, `claudeRequestBody()` appends it to the user message between `=== Parish homily context (supplementary) ===` markers and adds a paragraph to the system prompt: readings and liturgical day remain primary, use the homily lightly and only where it fits, newest week weighted most, at most one or two prompts a day, never forced, faithful to Church teaching. Escaping is handled by `NSJSONSerialization`. Missing or empty file = request unchanged. The template fallback is unchanged. The log records `Homily context included (N characters)` or `not included`, and Claude failures are now logged too.
+
+**Dry run:** `run script … with parameters {"dryrun"}` (command in README) skips the marker check, writes `~/Documents/Daily Readings/test-YYYY-MM-DD.txt`, and sends nothing. Verified Nov 29 at 6:41 PM: Claude (claude-opus-5-5) answered with homily context included; the homily showed up in the Gospel reflection ("live this Advent awake instead of just getting through it"), the Resolution (a ten-second prayer before picking up the phone) and the Examen ("the work entrusted to me"), while the rest followed the readings.
+
 ## How it's run now
 The user starts it each morning with **Daily Readings.app** (`~/Applications`), built by `build-applet.sh`. The 6:00 AM LaunchAgent was **removed** at the user's request; `install.sh` can bring it back. The applet writes a marker file (`~/Documents/Daily Readings/.YYYY-MM-DD.added`) and asks before adding a second entry on the same day.
 
@@ -52,4 +57,5 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
 ## Next steps
 - Confirm the applet's first run: the permission prompts, then the Accessibility grant. Check `~/Library/Logs/DailyReadingsToJournal.log` and Journal.
 - Optional: add an API key with `security add-generic-password -a "$USER" -s anthropic-api-key -w`, then test the Claude path. It expects JSON (`opening`, `reflections[]`, `closing`) and falls back to the template on any error.
+- Pushing from the iMac needs GitHub credentials (none are set up; `git push` fails with "could not read Username"). Commits from Nov 29 are local until then.
 - Optional: replace `sample-2026-11-27.txt` with an example in the current layout.
