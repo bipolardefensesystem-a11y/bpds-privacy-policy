@@ -22,7 +22,7 @@ Each morning, when you open the **Daily Readings** applet (or on a schedule, if 
 |---|---|
 | `DailyReadingsToJournal.applescript` | The workflow. Settings are at the top. |
 | `com.dailyreadings.journal.plist` | LaunchAgent that runs it daily (6:00 AM by default). |
-| `build-applet.sh` | Builds **Daily Readings.app** in `~/Applications`, so you can start it yourself. |
+| `build-applet.sh` | Builds **Daily Readings.app** (a small launcher in `~/Applications`) and installs the workflow it runs to `~/Library/Application Support/Daily Readings/`. |
 | `install.sh` | Optional: runs it on a daily schedule instead, and can store your API key. |
 | `sample-2026-11-27.txt` | Example output. |
 
@@ -48,7 +48,7 @@ Open **Daily Readings** and click **Allow** on each prompt (Safari, Journal, Sys
 
 After that, open it each morning as you begin your prayer. It takes about 30 seconds; don't type until Journal shows the new entry. If today's entry was already added, it asks before adding another.
 
-If you rebuild the app, remove it from that list with **−** and add it again (macOS treats a rebuilt app as new).
+After changing the script, run `./build-applet.sh` again. It updates only the workflow file, so the app keeps its permission. Only `./build-applet.sh --rebuild-app` replaces the app; then remove it from that list with **−** and add it again.
 
 ### Optional: run on a schedule instead
 ```bash

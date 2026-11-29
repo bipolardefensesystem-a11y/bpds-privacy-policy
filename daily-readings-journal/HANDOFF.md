@@ -23,7 +23,7 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
 |---|---|
 | `DailyReadingsToJournal.applescript` | The workflow. Settings are at the top. |
 | `com.dailyreadings.journal.plist` | LaunchAgent template, daily at 6:00 AM. |
-| `build-applet.sh` | Builds and ad hoc signs `~/Applications/Daily Readings.app`. |
+| `build-applet.sh` | Compiles the workflow to `~/Library/Application Support/Daily Readings/DailyReadingsToJournal.scpt`. With `--rebuild-app` (or when it's missing), also builds the fixed launcher `~/Applications/Daily Readings.app`, which `run script`s that file in its own process. |
 | `install.sh` | Compiles to `~/Library/Scripts/DailyReadingsToJournal.scpt` and loads the LaunchAgent. It offers to store an API key in Keychain (`anthropic-api-key`). |
 | `README.md` | Setup and troubleshooting. |
 
@@ -35,14 +35,14 @@ The user starts it each morning with **Daily Readings.app** (`~/Applications`), 
    - System Events `keystroke` and Edit → Paste: ignored.
    - Setting `value` through Accessibility: Journal **crashes** once the text is past about 1,500 characters (EXC_GUARD in AXPTranslator, a macOS bug). Setting `AXSelectedText` to append: silently ignored.
 
-   **What works:** a ⌘V posted with `CGEventPost` at the HID level (JXA, in `hardwareKey()`).
+   **What works:** a ⌘V posted with `CGEventPost` at the HID level (JXA, in `hardwareKey()`). It must run in-process (`run script … in "JavaScript"`). A child `osascript` doesn't inherit the applet's permission, so its key presses are silently dropped.
 5. **Title field.** A new entry opens with the cursor in the one-line Title field. The script pastes line 1 there, sends Return (moving to "Start writing…"), then pastes the rest as plain text. Plain text keeps its line breaks once it's in the body.
 6. **Journal lock.** The user turned off Journal's lock, because Touch ID can't be answered by a scheduled run.
 7. **Layout.** The "Today's readings" list was removed. Each reading is now followed by its reflection, and Resolution, Examen, and Closing Prayer come after the readings.
 
 ## Requirements at run time
 - Safari: Develop → **Allow JavaScript from Apple Events** must be on (it is).
-- **Daily Readings.app** listed under Privacy & Security → **System & App Protection Override** (this macOS's name for the old Accessibility list; the page now called "Accessibility" only lists assistive tools). Remove and re-add it after each rebuild, because the ad hoc signature changes.
+- **Daily Readings.app** listed under Privacy & Security → **System & App Protection Override** (this macOS's name for the old Accessibility list; the page now called "Accessibility" only lists assistive tools). Only a launcher rebuild needs it removed and re-added, because the ad hoc signature changes; workflow updates don't.
 - Mac awake, logged in, and unlocked. Nobody typing during the run (about 30 seconds), because HID key presses go to the frontmost app. The script checks that Journal is in front before pasting and stops if it isn't.
 
 ## Next steps

@@ -427,7 +427,9 @@ on hardwareKey(keyCode, withCommand)
 		"var d=$.CGEventCreateKeyboardEvent(src," & keyCode & ",true);" & ¬
 		"var u=$.CGEventCreateKeyboardEvent(src," & keyCode & ",false);" & flagJS & ¬
 		"$.CGEventPost($.kCGHIDEventTap,d);delay(0.05);$.CGEventPost($.kCGHIDEventTap,u);'ok'"
-	do shell script "/usr/bin/osascript -l JavaScript -e " & quoted form of jxa
+	-- Run in this same process (not a child osascript), so the permission
+	-- granted to the app running this script covers the key presses.
+	run script jxa in "JavaScript"
 end hardwareKey
 
 -- ===================== Helpers =====================
