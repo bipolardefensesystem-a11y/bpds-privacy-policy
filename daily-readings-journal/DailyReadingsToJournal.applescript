@@ -128,7 +128,11 @@ on mainWorkflow()
 		set h to my textOr(|heading| of r, "Reading")
 		set c to my textOr(|cite| of r, "")
 		set entryText to entryText & my upperText(h) & " — " & c & linefeed & linefeed
-		if includeReadingText then set entryText to entryText & (|passage| of r) & linefeed & linefeed
+		if includeReadingText then
+			set passageText to |passage| of r as text
+			if my isResponseSection(h) then set passageText to my setApartResponses(passageText)
+			set entryText to entryText & passageText & linefeed & linefeed
+		end if
 		set refl to ""
 		if i ≤ (count of refls) then set refl to item i of refls as text
 		if refl is not "" then set entryText to entryText & "Reflect" & linefeed & refl & linefeed & linefeed & drawMarker & linefeed & linefeed
@@ -407,6 +411,34 @@ on replaceText(t, findText, replaceWith)
 	set ca to current application
 	return ((ca's NSString's stringWithString:t)'s stringByReplacingOccurrencesOfString:findText withString:replaceWith) as text
 end replaceText
+
+-- The Responsorial Psalm and the Alleluia / Verse before the Gospel / Gospel Acclamation.
+on isResponseSection(heading)
+	set u to my upperText(heading)
+	return (u contains "PSALM") or (u contains "ALLELUIA") or (u contains "VERSE BEFORE") or (u contains "ACCLAMATION")
+end isResponseSection
+
+-- Keeps each verse line on its own line and puts one blank line before and
+-- after every response ("R. ..."), never at the start or end and never doubled.
+on setApartResponses(passageText)
+	set outLines to {}
+	set afterResponse to false
+	repeat with ln in my splitText(passageText, linefeed)
+		set ln to ln as text
+		if ln is not "" then
+			set isResponse to (ln starts with "R.") or (ln starts with "R/")
+			if (isResponse or afterResponse) and (count of outLines) > 0 then
+				if item -1 of outLines is not "" then set end of outLines to ""
+			end if
+			set end of outLines to ln
+			set afterResponse to isResponse
+		end if
+	end repeat
+	set AppleScript's text item delimiters to linefeed
+	set joined to outLines as text
+	set AppleScript's text item delimiters to ""
+	return joined
+end setApartResponses
 
 on splitText(t, sep)
 	set ca to current application
