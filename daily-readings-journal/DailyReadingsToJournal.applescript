@@ -494,6 +494,7 @@ on notesHTML(entryText)
 	end repeat
 	set html to ""
 	set isFirst to true
+	set inResponseSection to false -- inside the Responsorial Psalm or Alleluia text
 	repeat with ln in theLines
 		set ln to ln as text
 		set esc to my htmlEscape(ln)
@@ -508,6 +509,10 @@ on notesHTML(entryText)
 			set u to text 9 thru -1 of ln
 			set html to html & "<div>Source: <a href=\"" & my htmlEscape(u) & "\">" & my htmlEscape(u) & "</a></div>"
 		else if ln is "Reflect" or my isHeading(ln) then
+			set html to html & "<div><b>" & esc & "</b></div>"
+			set inResponseSection to (ln is not "Reflect") and my isResponseSection(ln)
+		else if inResponseSection and ((ln starts with "R.") or (ln starts with "R/")) then
+			-- The response ("R. ...") in bold, like the headings. Notes only.
 			set html to html & "<div><b>" & esc & "</b></div>"
 		else
 			set html to html & "<div>" & esc & "</div>"
