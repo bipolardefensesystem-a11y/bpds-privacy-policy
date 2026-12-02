@@ -86,7 +86,9 @@ on mainWorkflow()
 	repeat with r in readingsList
 		set h to my textOr(|heading| of r, "Reading")
 		set c to my textOr(|cite| of r, "")
-		set readingsText to readingsText & h & " — " & c & linefeed & (|passage| of r) & linefeed & linefeed
+		set citePart to ""
+		if c is not "" then set citePart to " — " & c
+		set readingsText to readingsText & h & citePart & linefeed & (|passage| of r) & linefeed & linefeed
 	end repeat
 
 	-- 2. Write the prompts (Claude if a key is available, otherwise the offline template).
@@ -127,7 +129,9 @@ on mainWorkflow()
 		set r to item i of readingsList
 		set h to my textOr(|heading| of r, "Reading")
 		set c to my textOr(|cite| of r, "")
-		set entryText to entryText & my upperText(h) & " — " & c & linefeed & linefeed
+		set citePart to ""
+		if c is not "" then set citePart to " — " & c -- some days the Alleluia has no citation
+		set entryText to entryText & my upperText(h) & citePart & linefeed & linefeed
 		if includeReadingText then
 			set passageText to |passage| of r as text
 			if my isResponseSection(h) then set passageText to my setApartResponses(passageText)
