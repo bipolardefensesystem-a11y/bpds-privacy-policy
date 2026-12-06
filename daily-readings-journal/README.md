@@ -76,6 +76,19 @@ The installer also offers to store an Anthropic API key (from console.anthropic.
 ### Optional: parish homily notes
 If `~/Library/Application Support/Daily Readings/homily-context.md` exists and isn't empty, its text is sent to Claude with each day's readings, labeled "Parish homily context (supplementary)". The readings and the liturgical day stay the main source; Claude is told to use the homily themes lightly (one or two prompts a day at most, only where they fit), giving the most weight to the newest week at the top of the file. Delete or empty the file to stop using it. It isn't part of this repository, because the notes are personal. The log says whether it was included.
 
+### Optional: start it from an iPad or iPhone (home Wi-Fi only)
+You can start **Daily Readings Notes** from an iPad with a Shortcut that SSHes into the Mac:
+1. On the Mac: System Settings → General → Sharing → turn on **Remote Login**. Click the ⓘ next to it and set "Allow access for" to **Only these users**, with just your own account.
+2. On the iPad: make a Shortcut with the **Run Script over SSH** action:
+   - Host: the Mac's local name, e.g. `Your-iMac.local` (from `scutil --get LocalHostName`), or its LAN IP
+   - Port: 22
+   - User: your short macOS username (`whoami`)
+   - Authentication: Password, or better, the SSH key the Shortcuts action generates (add its public key to `~/.ssh/authorized_keys` on the Mac)
+   - Script: `open -a "Daily Readings Notes"`
+3. Add the Shortcut to the Home Screen.
+
+Limits: the Mac must be on, awake, logged in to your account, and on the same Wi-Fi as the iPad. It won't work away from home, and nothing here opens the Mac to the internet (no port forwarding). The `.local` name keeps working if the Mac's IP changes; if you use the IP instead, reserve it in your router. The app still asks before adding a second note on the same day, so a tap after the note is made will show that question on the Mac's screen. Never put a password in this repository.
+
 ### Testing without adding an entry
 ```bash
 osascript -e 'run script (POSIX file ((POSIX path of (path to application support folder from user domain)) & "Daily Readings/DailyReadingsToJournal.scpt")) with parameters {"dryrun"}'

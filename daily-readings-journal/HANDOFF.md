@@ -28,6 +28,15 @@ In the Responsorial Psalm and the Alleluia / Verse before the Gospel / Gospel Ac
 
 **Bold responses (Notes only, Dec 2):** `notesHTML()` remembers whether the last heading was a psalm or Alleluia section (`isResponseSection()`), and inside one it writes each `R.` line as `<div><b>…</b></div>`, the same markup headings use. "Reflect" or the next heading ends the section. Journal and the .txt copy stay plain, with no asterisks. Checked offline on Nov 29 and Dec 1: every R. line in those sections is bold, and nothing else changed. A Dec 2 dry run left today's real note marker (7:49 AM) alone.
 
+## iPad Shortcut launch (started Dec 6, 2026)
+The user wants to start Daily Readings Notes from their iPad: an iPadOS Shortcut with **Run Script over SSH** running `open -a "Daily Readings Notes"` on the iMac (setup steps in README). Mac-side findings on Dec 6:
+- Remote Login was **off** (nothing listening on port 22). Turning it on needs admin rights, so the user does it in System Settings → General → Sharing → Remote Login, with access limited to their own account. Their account is already in the `com.apple.access_ssh` group.
+- Host: the `.local` Bonjour name from `scutil --get LocalHostName`, with the LAN IP (Wi-Fi, en1) as a fallback. Username: the short name from `whoami`. Use the `.local` name, or reserve the IP in the router.
+- The app is `~/Applications/Daily Readings Notes.app` (`com.dailyreadings.notes`). LaunchServices finds it, so `open -a "Daily Readings Notes"` resolves.
+- Power: system sleep is 1 minute (often held off by running apps), display sleep 180 minutes, Wake for network access (`womp`) is on, Power Nap is on, and the macOS firewall is off. No power settings were changed.
+- Home network only: no port forwarding and no firewall changes. No passwords go in the repo.
+- Still to do: the user turns on Remote Login and builds the Shortcut, then a first SSH test from the iPad.
+
 ## How it's run now
 The user starts it each morning with **Daily Readings.app** (`~/Applications`), built by `build-applet.sh`. The 6:00 AM LaunchAgent was **removed** at the user's request; `install.sh` can bring it back. The applet writes a marker file (`~/Documents/Daily Readings/.YYYY-MM-DD.added`) and asks before adding a second entry on the same day.
 
