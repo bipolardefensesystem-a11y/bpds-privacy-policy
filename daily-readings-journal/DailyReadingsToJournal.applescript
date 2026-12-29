@@ -77,6 +77,8 @@ on mainWorkflow()
 	my logLine("Opening " & readingURL)
 	set info to my parseJSON(my fetchReadingsWithSafari(readingURL))
 	my logLine("Parsed " & (count of (|readings| of info)) & " readings")
+	-- No readings on the page: stop here, so no empty entry is made and the next try isn't blocked.
+	if (count of (|readings| of info)) is 0 then error "The USCCB readings page didn't finish loading, so nothing was added. Please try again in a few minutes." & return & return & readingURL
 
 	set dayTitle to my textOr(|title| of info, "Daily Readings")
 	set lectionary to my textOr(|lectionary| of info, "")
@@ -192,12 +194,10 @@ on fetchReadingsWithSafari(theURL)
 		repeat 60 times
 			delay 1
 			try
-				set ready to do JavaScript "(document.readyState === 'complete' && document.querySelectorAll('.b-verse').length > 0) ? 'yes' : (document.readyState === 'complete' ? 'empty' : 'no')" in current tab of window id winID
+				-- A blank tab also reports 'complete' while a slow site is still answering,
+				-- so keep waiting until the readings themselves are there.
+				set ready to do JavaScript "(document.readyState === 'complete' && document.querySelectorAll('.b-verse .content-header').length > 0) ? 'yes' : 'no'" in current tab of window id winID
 				if ready is "yes" then exit repeat
-				if ready is "empty" then
-					delay 3 -- give late content a moment, then fall back to whatever is there
-					exit repeat
-				end if
 			on error e
 				set lastErr to e
 				if e contains "Allow JavaScript" or e contains "Apple Events" then exit repeat
@@ -248,7 +248,8 @@ out.readings.push({heading:h?clean(h.innerText):'Reading',cite:c?clean(c.innerTe
 }
 if(out.readings.length===0){
 var main=document.querySelector('main')||document.body;
-out.readings.push({heading:'Readings',cite:'(page layout not recognized)',passage:clean(main.innerText).slice(0,12000)});
+var raw=clean(main.innerText);
+if(out.lectionary&&raw){out.readings.push({heading:'Readings',cite:'(page layout not recognized)',passage:raw.slice(0,12000)});}
 }
 return JSON.stringify(out);
 })();"
