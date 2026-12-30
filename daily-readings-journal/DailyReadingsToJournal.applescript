@@ -191,19 +191,37 @@ on fetchReadingsWithSafari(theURL)
 		-- Track the window by its id: a document reference by name breaks once the page title loads.
 		set winID to id of front window
 		my logLine("Safari window " & winID & " opened")
-		repeat 60 times
-			delay 1
-			try
-				-- A blank tab also reports 'complete' while a slow site is still answering,
-				-- so keep waiting until the readings themselves are there.
-				set ready to do JavaScript "(document.readyState === 'complete' && document.querySelectorAll('.b-verse .content-header').length > 0) ? 'yes' : 'no'" in current tab of window id winID
-				if ready is "yes" then exit repeat
-			on error e
-				set lastErr to e
-				if e contains "Allow JavaScript" or e contains "Apple Events" then exit repeat
-			end try
+		-- Wait for the readings themselves. Don't wait for readyState 'complete': that also
+		-- waits for the page's analytics and ad scripts, and one slow tracker can hold it
+		-- back long after the readings are on the page. 'interactive' means the HTML is
+		-- fully parsed. If the page still isn't there (e.g. the network is still
+		-- reconnecting after the Mac wakes), reload and try again.
+		set readyJS to "(function(){var n=document.querySelectorAll('.b-verse .content-header').length;if(n>0&&document.readyState!=='loading'){return 'yes';}return 'no|'+document.readyState+'|'+n+'|'+location.href+'|'+document.title+'|'+((document.body&&document.body.innerText)||'').length;})()"
+		set ready to "no"
+		set lastStatus to ""
+		repeat with attempt from 1 to 3
+			if attempt > 1 then
+				my logLine("Attempt " & (attempt - 1) & " timed out (" & lastStatus & "); reloading")
+				delay 5
+				try
+					set URL of current tab of window id winID to theURL
+				end try
+			end if
+			repeat 45 times
+				delay 1
+				try
+					set ready to do JavaScript readyJS in current tab of window id winID
+					if ready is "yes" then exit repeat
+					set lastStatus to ready
+				on error e
+					set lastErr to e
+					if e contains "Allow JavaScript" or e contains "Apple Events" then exit repeat
+				end try
+			end repeat
+			if ready is "yes" then exit repeat
+			if lastErr contains "Allow JavaScript" or lastErr contains "Apple Events" then exit repeat
 		end repeat
-		my logLine("Page wait finished; last error: " & lastErr)
+		my logLine("Page wait finished (attempt " & attempt & ", ready: " & ready & "); last status: " & lastStatus & "; last error: " & lastErr)
 		try
 			set jsonText to do JavaScript js in current tab of window id winID
 		on error e

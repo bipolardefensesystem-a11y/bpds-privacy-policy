@@ -31,6 +31,14 @@ In the Responsorial Psalm and the Alleluia / Verse before the Gospel / Gospel Ac
 ## Slow page loads (fixed Dec 29, 2026)
 On Dec 29 both runs made an entry titled "Daily Readings" with "READINGS — (page layout not recognized)" and no Scripture. The page format hadn't changed. A new Safari tab reports `readyState` "complete" while it's still blank, so when the site was slow to answer, the script gave up about 4 seconds in and read an empty page. Now `fetchReadingsWithSafari()` waits up to about 60 seconds for the reading headings themselves. If they never appear, the run stops with an alert, and no file, note or marker is made. The "layout not recognized" fallback is used only when the page has real text with a Lectionary number. Checked with a local copy of the page served 8 seconds late (old script: same broken entry; new script: all 4 readings), a page with no readings (stops, nothing saved), and a live Dec 29 dry run.
 
+## Morning page failures (Dec 30, 2026)
+At 7:32 AM on Dec 30 the run waited the full 60 seconds and found no readings in Safari's tab (no JavaScript error), so nothing was added. The live page was fine when checked from a cloud session the same morning, and the extraction code pulled all 4 readings from it. Dec 29's morning failures look the same; afternoon runs worked. The likeliest cause is that Safari's page didn't load early in the morning (for example, the network still reconnecting after the Mac woke). Not confirmed.
+
+Changes:
+- **Readiness check:** no longer waits for `readyState` "complete", which also waits for the page's analytics and ad scripts. It now accepts the page once the readings' headings are present and the HTML is fully parsed (`interactive`). Offline test: with today's page and one resource that never finished loading, the old check stayed "no" and the new one said "yes".
+- **Retries:** up to 3 tries of 45 seconds each. Between tries it waits 5 seconds and reloads the URL.
+- **Log detail:** when the page isn't ready, the log records Safari's `readyState`, the heading count, the URL, the page title and the length of the body text, so the next failure shows what Safari actually had (blank page, offline page, a "verify you are human" check, or a different page).
+
 ## iPad Shortcut launch (started Dec 6, 2026)
 The user wants to start Daily Readings Notes from their iPad: an iPadOS Shortcut with **Run Script over SSH** running `open -a "Daily Readings Notes"` on the iMac (setup steps in README). Mac-side findings on Dec 6:
 - Remote Login was **off** (nothing listening on port 22). Turning it on needs admin rights, so the user does it in System Settings → General → Sharing → Remote Login, with access limited to their own account. Their account is already in the `com.apple.access_ssh` group.
